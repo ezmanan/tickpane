@@ -43,24 +43,24 @@ const MarketTableRow: React.FC<{
           <span className="text-muted">{symbol.name}</span>
         </div>
       </td>
-      <td><span className="badge badge-muted">{ASSET_CLASS_LABELS[symbol.assetClass]}</span></td>
-      <td className="mono">{symbol.exchange}</td>
+      <td className="hide-sm"><span className="badge badge-muted">{ASSET_CLASS_LABELS[symbol.assetClass]}</span></td>
+      <td className="mono hide-md">{symbol.exchange}</td>
       <td className="num mono">
         {symbol.binanceSymbol ? (quote ? formatPrice(quote.price, symbol.decimals) : '—') : <span className="text-muted">In Chart</span>}
       </td>
       <td className={`num mono ${quote ? (up ? 'text-up' : 'text-down') : 'text-muted'}`}>
         {symbol.binanceSymbol ? (quote ? formatPercent(quote.changePercent24h) : '—') : '—'}
       </td>
-      <td className="num mono text-muted">
+      <td className="num mono text-muted hide-lg">
         {symbol.binanceSymbol ? (quote ? formatPrice(quote.high24h, symbol.decimals) : '—') : '—'}
       </td>
-      <td className="num mono text-muted">
+      <td className="num mono text-muted hide-lg">
         {symbol.binanceSymbol ? (quote ? formatPrice(quote.low24h, symbol.decimals) : '—') : '—'}
       </td>
-      <td className="num mono text-muted">
+      <td className="num mono text-muted hide-md">
         {symbol.binanceSymbol ? (quote ? formatCompactVolume(quote.volumeQuote24h) : '—') : '—'}
       </td>
-      <td className="num">
+      <td className="num hide-sm">
         <button type="button" className="btn btn-xs btn-ghost">
           <span>Chart</span>
           <ArrowUpRight size={12} />
@@ -146,14 +146,14 @@ export const MarketsOverview: React.FC<MarketsOverviewProps> = ({
             <tr>
               <th style={{ width: 36 }} />
               <th>Instrument</th>
-              <th>Class</th>
-              <th>Exchange</th>
+              <th className="hide-sm">Class</th>
+              <th className="hide-md">Exchange</th>
               <th className="num">Last Price</th>
               <th className="num">24h %</th>
-              <th className="num">24h High</th>
-              <th className="num">24h Low</th>
-              <th className="num">24h Quote Vol</th>
-              <th className="num" style={{ width: 88 }}>Action</th>
+              <th className="num hide-lg">24h High</th>
+              <th className="num hide-lg">24h Low</th>
+              <th className="num hide-md">24h Quote Vol</th>
+              <th className="num hide-sm" style={{ width: 88 }}>Action</th>
             </tr>
           </thead>
           <tbody>

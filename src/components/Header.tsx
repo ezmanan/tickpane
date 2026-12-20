@@ -1,6 +1,7 @@
 import React, { useSyncExternalStore } from 'react';
 import {
   Activity,
+  Keyboard,
   LayoutList,
   Moon,
   PanelBottom,
@@ -30,6 +31,7 @@ interface HeaderProps {
   onToggleSidePanel: () => void;
   onToggleBottomPanel: () => void;
   onOpenSettings: () => void;
+  onOpenShortcuts: () => void;
 }
 
 const ConnectionBadge: React.FC = () => {
@@ -88,6 +90,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSidePanel,
   onToggleBottomPanel,
   onOpenSettings,
+  onOpenShortcuts,
 }) => {
   return (
     <header className="terminal-header">
@@ -148,8 +151,8 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={onToggleProtect}
           title={
             protectDrawings
-              ? 'Protect Drawings: ON (warns before symbol/timeframe/theme reload)'
-              : 'Protect Drawings: OFF (click to warn before widget reloads)'
+              ? 'Protect Drawings: ON — warns before reload (Alt+P)'
+              : 'Protect Drawings: OFF — warn before widget reloads (Alt+P)'
           }
           aria-pressed={protectDrawings}
         >
@@ -162,7 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               className={`icon-btn ${bottomPanelOpen ? 'active-subtle' : ''}`}
               onClick={onToggleBottomPanel}
-              title="Toggle bottom analytics panel"
+              title="Toggle bottom analytics panel (Alt+B)"
             >
               <PanelBottom size={15} />
             </button>
@@ -170,7 +173,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               className={`icon-btn ${sidePanelOpen ? 'active-subtle' : ''}`}
               onClick={onToggleSidePanel}
-              title="Toggle right watchlist panel"
+              title="Toggle right watchlist panel (Alt+W)"
             >
               <PanelRight size={15} />
             </button>
@@ -179,9 +182,19 @@ export const Header: React.FC<HeaderProps> = ({
 
         <button
           type="button"
+          className="icon-btn hide-sm"
+          onClick={onOpenShortcuts}
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+        >
+          <Keyboard size={15} />
+        </button>
+
+        <button
+          type="button"
           className="icon-btn"
           onClick={onToggleTheme}
-          title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+          title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme (Alt+T)`}
           aria-label="Toggle theme"
         >
           {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}

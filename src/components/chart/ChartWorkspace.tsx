@@ -95,8 +95,8 @@ const SymbolPriceStrip: React.FC<{
         title="Switch trading pair (Ctrl+K)"
       >
         <span className="symbol-strip-pair">{symbol.display}</span>
-        <span className="symbol-strip-exchange">{symbol.exchange}</span>
-        <span className="badge badge-muted">{ASSET_CLASS_LABELS[symbol.assetClass]}</span>
+        <span className="symbol-strip-exchange hide-sm">{symbol.exchange}</span>
+        <span className="badge badge-muted hide-sm">{ASSET_CLASS_LABELS[symbol.assetClass]}</span>
       </button>
 
       {isBinance ? (
@@ -107,9 +107,11 @@ const SymbolPriceStrip: React.FC<{
             </div>
 
             <div className="strip-stat">
-              <span className="strip-label">24h Change</span>
+              <span className="strip-label">24h</span>
               <span className={`strip-value ${isPositive ? 'text-up' : 'text-down'}`}>
-                {formatSignedPrice(quote.change24h, symbol.decimals)} ({formatPercent(quote.changePercent24h)})
+                <span className="hide-sm">{formatSignedPrice(quote.change24h, symbol.decimals)} (</span>
+                {formatPercent(quote.changePercent24h)}
+                <span className="hide-sm">)</span>
               </span>
             </div>
 
@@ -296,8 +298,18 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
         setStudiesOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setStyleOpen(false);
+        setStudiesOpen(false);
+      }
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   const currentStyle = CHART_STYLES.find((c) => c.value === chartStyle) ?? CHART_STYLES[0];
@@ -438,7 +450,7 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
             type="button"
             className="toolbar-btn"
             onClick={onToggleFullscreen}
-            title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen chart'}
+            title={isFullscreen ? 'Exit fullscreen (Alt+F)' : 'Fullscreen chart (Alt+F)'}
           >
             {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
           </button>

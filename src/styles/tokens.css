@@ -31,7 +31,7 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --header-h: 40px;
-  --side-w: 288px;
+  --side-w: 300px;
 }
 
 [data-theme='light'] {

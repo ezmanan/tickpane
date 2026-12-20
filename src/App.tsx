@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type WorkspaceView } from './components/Header';
 import { MarketsOverview } from './components/MarketsOverview';
 import { SettingsModal } from './components/SettingsModal';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { SymbolSearchModal } from './components/SymbolSearchModal';
 import { WatchlistPanel } from './components/WatchlistPanel';
 import { parseCustomSymbol } from './config/symbols';
@@ -36,6 +37,7 @@ export const App: React.FC = () => {
   const [view, setView] = useState<WorkspaceView>(getInitialView);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [reloadReason, setReloadReason] = useState('Initial chart mount');
@@ -66,22 +68,19 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  useEffect(() => {
     const onFsChange = () => {
       setIsFullscreen(Boolean(document.fullscreenElement));
     };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setView(window.location.hash === '#/markets' ? 'markets' : 'chart');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   // Auto-collapse right drawer when entering compact mobile viewports so chart stays unobstructed
@@ -256,6 +255,104 @@ export const App: React.FC = () => {
     setReloadNonce((n) => n + 1);
   }, []);
 
+  // Global keyboard shortcuts (paused inside inputs/modals except Ctrl+K and Esc)
+  useEffect(() => {
+    const tfKeyMap: Record<string, TimeframeValue> = {
+      '1': '1',
+      '2': '5',
+      '3': '15',
+      '4': '30',
+      '5': '60',
+      '6': '120',
+      '7': '240',
+      '8': 'D',
+      '9': 'W',
+      '0': 'M',
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+
+      if ((e.ctrlKey || e.metaKey) && key === 'k') {
+        e.preventDefault();
+        setSettingsOpen(false);
+        setShortcutsOpen(false);
+        setSearchOpen(true);
+        return;
+      }
+
+      if (e.key === 'Escape' && !searchOpen && !settingsOpen && !shortcutsOpen && !pendingAction) {
+        if (window.matchMedia('(max-width: 820px)').matches && preferencesStore.getSnapshot().sidePanelOpen) {
+          preferencesStore.patch({ sidePanelOpen: false });
+        }
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isEditable || searchOpen || settingsOpen || shortcutsOpen || pendingAction) {
+        return;
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        if (key === 'w') {
+          e.preventDefault();
+          const cur = preferencesStore.getSnapshot().sidePanelOpen;
+          preferencesStore.patch({ sidePanelOpen: !cur });
+        } else if (key === 'b') {
+          e.preventDefault();
+          const cur = preferencesStore.getSnapshot().bottomPanelOpen;
+          preferencesStore.patch({ bottomPanelOpen: !cur });
+        } else if (key === 't') {
+          e.preventDefault();
+          handleToggleTheme();
+        } else if (key === 'p') {
+          e.preventDefault();
+          const cur = preferencesStore.getSnapshot().protectDrawings;
+          preferencesStore.patch({ protectDrawings: !cur });
+        } else if (key === 'm') {
+          e.preventDefault();
+          handleChangeView(view === 'chart' ? 'markets' : 'chart');
+        } else if (key === 'f') {
+          e.preventDefault();
+          void handleToggleFullscreen();
+        }
+        return;
+      }
+
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === '/') {
+          e.preventDefault();
+          setSearchOpen(true);
+        } else if (e.key === '?') {
+          e.preventDefault();
+          setShortcutsOpen(true);
+        } else if (view === 'chart' && tfKeyMap[e.key]) {
+          e.preventDefault();
+          handleRequestInterval(tfKeyMap[e.key]);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    searchOpen,
+    settingsOpen,
+    shortcutsOpen,
+    pendingAction,
+    view,
+    handleToggleTheme,
+    handleChangeView,
+    handleToggleFullscreen,
+    handleRequestInterval,
+  ]);
+
   return (
     <div ref={rootRef} className="terminal-shell">
       <Header
@@ -272,6 +369,7 @@ export const App: React.FC = () => {
         onToggleSidePanel={() => preferencesStore.patch({ sidePanelOpen: !prefs.sidePanelOpen })}
         onToggleBottomPanel={() => preferencesStore.patch({ bottomPanelOpen: !prefs.bottomPanelOpen })}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
       />
 
       {view === 'markets' ? (
@@ -332,20 +430,35 @@ export const App: React.FC = () => {
           </div>
 
           {prefs.sidePanelOpen && (
-            <WatchlistPanel
-              symbols={allSymbols}
-              watchlist={prefs.watchlist}
-              favorites={prefs.favorites}
-              activeSymbol={activeSymbol}
-              savedLevels={prefs.savedLevels}
-              onSelectSymbol={handleSelectSymbol}
-              onToggleFavorite={handleToggleFavorite}
-              onRemoveFromWatchlist={handleRemoveFromWatchlist}
-              onOpenSearch={() => setSearchOpen(true)}
-              onAddLevel={handleAddLevel}
-              onRemoveLevel={handleRemoveLevel}
-              onCloseMobile={() => preferencesStore.patch({ sidePanelOpen: false })}
-            />
+            <>
+              <div
+                className="side-backdrop"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  preferencesStore.patch({ sidePanelOpen: false });
+                }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                aria-hidden="true"
+              />
+              <WatchlistPanel
+                symbols={allSymbols}
+                watchlist={prefs.watchlist}
+                favorites={prefs.favorites}
+                activeSymbol={activeSymbol}
+                savedLevels={prefs.savedLevels}
+                onSelectSymbol={handleSelectSymbol}
+                onToggleFavorite={handleToggleFavorite}
+                onRemoveFromWatchlist={handleRemoveFromWatchlist}
+                onOpenSearch={() => setSearchOpen(true)}
+                onAddLevel={handleAddLevel}
+                onRemoveLevel={handleRemoveLevel}
+                onCloseMobile={() => preferencesStore.patch({ sidePanelOpen: false })}
+              />
+            </>
           )}
         </div>
       )}
@@ -369,6 +482,8 @@ export const App: React.FC = () => {
         onUpdatePrefs={handleUpdateSettings}
         onResetAll={handleResetAll}
       />
+
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       <ConfirmReloadModal
         action={pendingAction}

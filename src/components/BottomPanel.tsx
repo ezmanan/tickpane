@@ -64,7 +64,7 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
     <div className="indicators-grid">
       <div className="ind-card">
         <div className="ind-head">
-          <span>Moving Averages (SMA)</span>
+          <span>SMA</span>
           <span className="ind-meta">{TIMEFRAME_MAP[snap.interval]?.shortLabel}</span>
         </div>
         <div className="ind-rows">
@@ -76,7 +76,7 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
 
       <div className="ind-card">
         <div className="ind-head">
-          <span>Exponential MA (EMA)</span>
+          <span>EMA</span>
           <span className="ind-meta">{snap.candleCount} bars</span>
         </div>
         <div className="ind-rows">
@@ -88,7 +88,7 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
 
       <div className="ind-card">
         <div className="ind-head">
-          <span>RSI (14 · Wilder)</span>
+          <span>RSI (14)</span>
           <span className={`badge ${rsiZone === 'overbought' ? 'badge-down' : rsiZone === 'oversold' ? 'badge-live' : 'badge-muted'}`}>
             {rsiZone.toUpperCase()}
           </span>
@@ -131,7 +131,7 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
 
       <div className="ind-card">
         <div className="ind-head">
-          <span>Bollinger Bands (20, 2)</span>
+          <span>Bollinger (20, 2)</span>
           <span className="ind-meta">BW {snap.bollinger ? `${snap.bollinger.bandwidth.toFixed(2)}%` : '—'}</span>
         </div>
         <div className="ind-rows">

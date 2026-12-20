@@ -38,11 +38,14 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'fav' | AssetClass>('all');
+  const [highlightIdx, setHighlightIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const resultsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
+    setHighlightIdx(0);
     const t = window.setTimeout(() => inputRef.current?.focus(), 20);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -78,7 +81,33 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
     return parsed;
   }, [query, symbols]);
 
+  useEffect(() => {
+    setHighlightIdx(0);
+  }, [query, filter]);
+
+  const selectableCount = filtered.length + (customCandidate ? 1 : 0);
+
+  useEffect(() => {
+    if (!open || !resultsRef.current) return;
+    const el = resultsRef.current.querySelector<HTMLElement>('[data-highlighted="true"]');
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [highlightIdx, open]);
+
   if (!open) return null;
+
+  const commitSelection = (idx: number) => {
+    if (customCandidate && idx === 0) {
+      onSelect(customCandidate);
+      onClose();
+      return;
+    }
+    const listIdx = customCandidate ? idx - 1 : idx;
+    const target = filtered[listIdx];
+    if (target) {
+      onSelect(target);
+      onClose();
+    }
+  };
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Symbol search" onClick={onClose}>
@@ -93,14 +122,15 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search pair or enter custom symbol (e.g. BINANCE:PEPEUSDT, NASDAQ:META, FX:AUDUSD)…"
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                if (filtered.length > 0) {
-                  onSelect(filtered[0]);
-                  onClose();
-                } else if (customCandidate) {
-                  onSelect(customCandidate);
-                  onClose();
-                }
+              if (e.key === 'ArrowDown' && selectableCount > 0) {
+                e.preventDefault();
+                setHighlightIdx((i) => (i + 1) % selectableCount);
+              } else if (e.key === 'ArrowUp' && selectableCount > 0) {
+                e.preventDefault();
+                setHighlightIdx((i) => (i - 1 + selectableCount) % selectableCount);
+              } else if (e.key === 'Enter' && selectableCount > 0) {
+                e.preventDefault();
+                commitSelection(highlightIdx);
               }
             }}
           />
@@ -122,9 +152,13 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
           ))}
         </div>
 
-        <div className="search-results">
+        <div className="search-results" ref={resultsRef}>
           {customCandidate && (
-            <div className="search-row search-row-custom">
+            <div
+              className={`search-row search-row-custom ${highlightIdx === 0 ? 'highlighted' : ''}`}
+              data-highlighted={highlightIdx === 0}
+              onMouseEnter={() => setHighlightIdx(0)}
+            >
               <button
                 type="button"
                 className="search-row-main"
@@ -156,13 +190,17 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             </div>
           )}
 
-          {filtered.map((s) => {
+          {filtered.map((s, idx) => {
+            const rowIndex = customCandidate ? idx + 1 : idx;
+            const isHighlighted = highlightIdx === rowIndex;
             const isFav = favorites.includes(s.tvSymbol);
             const inWatch = watchlist.includes(s.tvSymbol);
             return (
               <div
                 key={s.tvSymbol}
-                className={`search-row ${s.tvSymbol === activeSymbol ? 'active' : ''}`}
+                className={`search-row ${s.tvSymbol === activeSymbol ? 'active' : ''} ${isHighlighted ? 'highlighted' : ''}`}
+                data-highlighted={isHighlighted}
+                onMouseEnter={() => setHighlightIdx(rowIndex)}
               >
                 <button
                   type="button"
