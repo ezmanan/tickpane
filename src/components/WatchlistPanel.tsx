@@ -261,6 +261,43 @@ const InfoTab: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol }) => 
         ))}
       </div>
 
+      <div className="info-card">
+        <div className="info-card-title">About ApexTerm</div>
+        <div className="kv-row">
+          <span>Made by</span>
+          <a
+            href="https://github.com/ezmanan"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="credit-link"
+          >
+            ezmanan (GitHub)
+          </a>
+        </div>
+        <div className="kv-row">
+          <span>Repository</span>
+          <a
+            href="https://github.com/ezmanan/apexterm"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="credit-link"
+          >
+            ezmanan/apexterm
+          </a>
+        </div>
+        <div className="kv-row">
+          <span>Live Site</span>
+          <a
+            href="https://charts.mymn.me"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="credit-link"
+          >
+            charts.mymn.me
+          </a>
+        </div>
+      </div>
+
       <div className="info-card info-card-warn">
         <div className="info-card-title">
           <Info size={12} />

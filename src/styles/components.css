@@ -2459,3 +2459,41 @@ html[data-resizing='true'] .tv-widget-host iframe {
   font-size: 11px;
   font-weight: 500;
 }
+
+/* ===== Terminal Footer & Author Credit Links ===== */
+.terminal-footer {
+  height: 22px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 10px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.footer-left,
+.footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.footer-sep {
+  opacity: 0.5;
+}
+
+.credit-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.credit-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}

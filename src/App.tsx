@@ -547,6 +547,24 @@ export const App: React.FC = () => {
         onCancel={handleCancelPending}
         onConfirm={handleConfirmPending}
       />
+
+      <footer className="terminal-footer">
+        <span className="footer-left">
+          <a href="https://charts.mymn.me" target="_blank" rel="noopener noreferrer" className="credit-link">
+            charts.mymn.me
+          </a>
+        </span>
+        <span className="footer-right">
+          Made by{' '}
+          <a href="https://github.com/ezmanan" target="_blank" rel="noopener noreferrer" className="credit-link">
+            ezmanan
+          </a>
+          <span className="footer-sep">·</span>
+          <a href="https://github.com/ezmanan/apexterm" target="_blank" rel="noopener noreferrer" className="credit-link">
+            GitHub
+          </a>
+        </span>
+      </footer>
     </div>
   );
 };

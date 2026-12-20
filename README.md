@@ -307,6 +307,12 @@ Screenshots are not yet checked into the repo. Visit the live deployment at **[h
 
 ---
 
+## Author
+
+Made by **Manan** — [@ezmanan](https://github.com/ezmanan) · Repository: [github.com/ezmanan/apexterm](https://github.com/ezmanan/apexterm) · Live: [charts.mymn.me](https://charts.mymn.me)
+
+---
+
 ## License & Third-Party Notices
 
 - **Project license:** No license file has been selected yet. All rights are reserved by the repository owner until a `LICENSE` file is added.
