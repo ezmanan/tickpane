@@ -1,0 +1,300 @@
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { marketStore } from '../../store/marketStore';
+import type { ThemeMode } from '../../types/market';
+import { formatClockTime, formatCompactVolume, formatPrice } from '../../utils/format';
+import { computeEMASeries, computeSMASeries } from '../../utils/indicators';
+
+interface FallbackKlineChartProps {
+  symbolDisplay: string;
+  decimals: number;
+  theme: ThemeMode;
+  intervalLabel: string;
+  isCrypto: boolean;
+}
+
+/**
+ * Real-data HTML5 Canvas candlestick fallback rendered from Binance klines
+ * whenever s3.tradingview.com/tv.js is blocked, timed out, or offline.
+ * Never fabricates candles.
+ */
+export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
+  symbolDisplay,
+  decimals,
+  theme,
+  intervalLabel,
+  isCrypto,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [size, setSize] = useState({ width: 800, height: 420 });
+
+  const candleState = useSyncExternalStore(
+    marketStore.subscribeCandles,
+    marketStore.getCandleState,
+  );
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect && rect.width > 0 && rect.height > 0) {
+        setSize({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isCrypto, candleState.candles.length > 0]);
+
+  const visibleCandles = candleState.candles.slice(-110);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = size.width * dpr;
+    canvas.height = size.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const isDark = theme === 'dark';
+    const bg = isDark ? '#0d1017' : '#ffffff';
+    const grid = isDark ? 'rgba(255,255,255,0.055)' : 'rgba(15,23,42,0.07)';
+    const text = isDark ? '#8b95a7' : '#475569';
+    const up = isDark ? '#089981' : '#059669';
+    const down = isDark ? '#f23645' : '#dc2626';
+    const emaCol = '#f59e0b';
+    const smaCol = '#3b82f6';
+    const crossCol = isDark ? 'rgba(148,163,184,0.45)' : 'rgba(71,85,105,0.45)';
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size.width, size.height);
+
+    if (visibleCandles.length === 0) return;
+
+    const padTop = 26;
+    const padRight = 76;
+    const padBottom = 26;
+    const padLeft = 10;
+    const plotW = Math.max(100, size.width - padLeft - padRight);
+    const totalPlotH = Math.max(100, size.height - padTop - padBottom);
+    const priceH = totalPlotH * 0.78;
+    const volTop = padTop + totalPlotH * 0.82;
+    const volH = totalPlotH * 0.18;
+
+    let minP = Infinity;
+    let maxP = -Infinity;
+    let maxV = 0;
+    for (const c of visibleCandles) {
+      if (c.low < minP) minP = c.low;
+      if (c.high > maxP) maxP = c.high;
+      if (c.volume > maxV) maxV = c.volume;
+    }
+    const pPad = (maxP - minP || maxP * 0.01 || 1) * 0.08;
+    minP -= pPad;
+    maxP += pPad;
+    const pRange = maxP - minP || 1;
+
+    const yForPrice = (p: number) => padTop + (1 - (p - minP) / pRange) * priceH;
+    const step = plotW / visibleCandles.length;
+    const bodyW = Math.max(2, Math.min(12, step * 0.68));
+
+    // Grid lines + price axis
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 1;
+    ctx.font = '11px "IBM Plex Mono", monospace';
+    ctx.fillStyle = text;
+    ctx.textAlign = 'left';
+    const gridSteps = 5;
+    for (let i = 0; i <= gridSteps; i++) {
+      const val = minP + (pRange * i) / gridSteps;
+      const y = Math.round(yForPrice(val)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, y);
+      ctx.lineTo(padLeft + plotW, y);
+      ctx.stroke();
+      ctx.fillText(formatPrice(val, decimals), padLeft + plotW + 6, y + 4);
+    }
+
+    // Volume bars
+    if (maxV > 0) {
+      for (let i = 0; i < visibleCandles.length; i++) {
+        const c = visibleCandles[i];
+        const x = padLeft + i * step + step / 2;
+        const h = (c.volume / maxV) * volH;
+        ctx.fillStyle =
+          c.close >= c.open
+            ? isDark ? 'rgba(8,153,129,0.28)' : 'rgba(5,150,105,0.28)'
+            : isDark ? 'rgba(242,54,69,0.28)' : 'rgba(220,38,38,0.28)';
+        ctx.fillRect(x - bodyW / 2, volTop + volH - h, bodyW, h);
+      }
+    }
+
+    // Candles
+    for (let i = 0; i < visibleCandles.length; i++) {
+      const c = visibleCandles[i];
+      const cx = padLeft + i * step + step / 2;
+      const color = c.close >= c.open ? up : down;
+      const yHigh = yForPrice(c.high);
+      const yLow = yForPrice(c.low);
+      const yOpen = yForPrice(c.open);
+      const yClose = yForPrice(c.close);
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(cx) + 0.5, yHigh);
+      ctx.lineTo(Math.round(cx) + 0.5, yLow);
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      const top = Math.min(yOpen, yClose);
+      const h = Math.max(1.5, Math.abs(yClose - yOpen));
+      ctx.fillRect(cx - bodyW / 2, top, bodyW, h);
+    }
+
+    // Moving averages overlay from full candle buffer
+    const fullCloses = candleState.candles.map((c) => c.close);
+    const offset = Math.max(0, candleState.candles.length - visibleCandles.length);
+    const sma20 = computeSMASeries(fullCloses, 20).slice(offset);
+    const ema9 = computeEMASeries(fullCloses, 9).slice(offset);
+
+    const drawSeries = (series: (number | null)[], color: string) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < series.length; i++) {
+        const v = series[i];
+        if (v === null) continue;
+        const x = padLeft + i * step + step / 2;
+        const y = yForPrice(v);
+        if (!started) {
+          ctx.moveTo(x, y);
+          started = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+    };
+    drawSeries(sma20, smaCol);
+    drawSeries(ema9, emaCol);
+
+    // Last price dashed line
+    const last = visibleCandles[visibleCandles.length - 1];
+    const lastY = Math.round(yForPrice(last.close)) + 0.5;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = last.close >= last.open ? up : down;
+    ctx.beginPath();
+    ctx.moveTo(padLeft, lastY);
+    ctx.lineTo(padLeft + plotW, lastY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = last.close >= last.open ? up : down;
+    ctx.fillRect(padLeft + plotW, lastY - 9, padRight - 4, 18);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(formatPrice(last.close, decimals), padLeft + plotW + 5, lastY + 4);
+
+    // Time axis labels
+    ctx.fillStyle = text;
+    ctx.textAlign = 'center';
+    const labelEvery = Math.max(8, Math.floor(visibleCandles.length / 7));
+    for (let i = 0; i < visibleCandles.length; i += labelEvery) {
+      const c = visibleCandles[i];
+      const d = new Date(c.time);
+      const label = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      ctx.fillText(label, padLeft + i * step + step / 2, size.height - 8);
+    }
+
+    // Crosshair
+    if (hoverIdx !== null && hoverIdx >= 0 && hoverIdx < visibleCandles.length) {
+      const cx = Math.round(padLeft + hoverIdx * step + step / 2) + 0.5;
+      ctx.strokeStyle = crossCol;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(cx, padTop);
+      ctx.lineTo(cx, size.height - padBottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }, [visibleCandles, candleState.candles, size, theme, decimals, hoverIdx]);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (visibleCandles.length === 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left - 10;
+    const plotW = Math.max(100, size.width - 86);
+    const idx = Math.floor((x / plotW) * visibleCandles.length);
+    if (idx >= 0 && idx < visibleCandles.length) {
+      setHoverIdx(idx);
+    } else {
+      setHoverIdx(null);
+    }
+  };
+
+  const inspected =
+    hoverIdx !== null && visibleCandles[hoverIdx]
+      ? visibleCandles[hoverIdx]
+      : visibleCandles[visibleCandles.length - 1];
+
+  if (!isCrypto) {
+    return (
+      <div className="fallback-empty">
+        <div className="fallback-empty-title">No local kline fallback for {symbolDisplay}</div>
+        <p className="fallback-empty-desc">
+          Stocks, forex, and commodities stream directly inside the TradingView widget without a
+          bundled public REST API. Restore access to <code>s3.tradingview.com</code> or switch to a
+          Binance crypto pair (e.g. BTC/USDT) to use the real-data fallback canvas chart.
+        </p>
+      </div>
+    );
+  }
+
+  if (candleState.error && visibleCandles.length === 0) {
+    return (
+      <div className="fallback-empty">
+        <div className="fallback-empty-title">Binance kline data unavailable</div>
+        <p className="fallback-empty-desc">{candleState.error}. No fabricated candles are shown.</p>
+      </div>
+    );
+  }
+
+  if (visibleCandles.length === 0) {
+    return (
+      <div className="fallback-empty">
+        <div className="fallback-empty-title">Loading real Binance klines…</div>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={wrapRef} className="fallback-canvas-wrap">
+      <div className="fallback-ohlc-legend">
+        <span className="legend-sym">{symbolDisplay} · {intervalLabel}</span>
+        {inspected && (
+          <>
+            <span>T <b>{formatClockTime(inspected.time)}</b></span>
+            <span>O <b>{formatPrice(inspected.open, decimals)}</b></span>
+            <span>H <b className="text-up">{formatPrice(inspected.high, decimals)}</b></span>
+            <span>L <b className="text-down">{formatPrice(inspected.low, decimals)}</b></span>
+            <span>C <b>{formatPrice(inspected.close, decimals)}</b></span>
+            <span>V <b>{formatCompactVolume(inspected.volume)}</b></span>
+            <span className="legend-ma-sma">SMA20</span>
+            <span className="legend-ma-ema">EMA9</span>
+          </>
+        )}
+      </div>
+      <canvas
+        ref={canvasRef}
+        className="fallback-canvas"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setHoverIdx(null)}
+      />
+    </div>
+  );
+};
