@@ -3,11 +3,13 @@ import {
   Activity,
   AlertTriangle,
   BarChart2,
+  Check,
   ChevronDown,
   Maximize2,
   Minimize2,
   PenTool,
   RefreshCw,
+  Share2,
   ShieldAlert,
   ShieldCheck,
   WifiOff,
@@ -51,6 +53,7 @@ export interface ChartWorkspaceProps {
   onRequestInterval: (interval: TimeframeValue) => void;
   onRequestChartStyle: (style: ChartStyleValue) => void;
   onRequestToggleStudy: (study: StudyId) => void;
+  onRequestSetStudies: (studies: StudyId[], label: string) => void;
   onToggleSideToolbar: () => void;
   onRequestManualReload: () => void;
   onToggleFullscreen: () => void;
@@ -270,6 +273,7 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
   onRequestInterval,
   onRequestChartStyle,
   onRequestToggleStudy,
+  onRequestSetStudies,
   onToggleSideToolbar,
   onRequestManualReload,
   onToggleFullscreen,
@@ -277,8 +281,20 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
 }) => {
   const [styleOpen, setStyleOpen] = useState(false);
   const [studiesOpen, setStudiesOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const styleMenuRef = useRef<HTMLDivElement | null>(null);
   const studiesMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const handleCopyShareLink = async () => {
+    const url = `${window.location.origin}${window.location.pathname}#/chart?symbol=${encodeURIComponent(activeSymbol.tvSymbol)}&tf=${encodeURIComponent(interval)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1600);
+    } catch {
+      // Clipboard API may be blocked in insecure contexts
+    }
+  };
 
   // Only read simulateBlocked when changed — isolated via narrow selector
   const simulateBlocked = useSyncExternalStore(
@@ -389,6 +405,26 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
                 Toggling studies recreates the free <code>tv.js</code> iframe. For zero-reload
                 indicators, use the chart&apos;s built-in <strong>fx Indicators</strong> button.
               </div>
+              <div className="preset-row">
+                {([
+                  ['Trend', ['SMA', 'EMA', 'VOL'] as StudyId[]],
+                  ['Momentum', ['RSI', 'MACD', 'VOL'] as StudyId[]],
+                  ['Volatility', ['BB', 'VWAP', 'VOL'] as StudyId[]],
+                  ['Clear', [] as StudyId[]],
+                ] as const).map(([label, list]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="preset-chip"
+                    onClick={() => {
+                      setStudiesOpen(false);
+                      onRequestSetStudies(list, `${label} preset`);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               {STUDIES.map((s) => {
                 const active = studies.includes(s.id);
                 return (
@@ -435,6 +471,16 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
           >
             <PenTool size={13} />
             <span className="hide-md">Drawings</span>
+          </button>
+
+          <button
+            type="button"
+            className="toolbar-btn"
+            onClick={() => void handleCopyShareLink()}
+            title="Copy shareable link to this symbol & timeframe"
+            aria-label="Copy shareable link"
+          >
+            {linkCopied ? <Check size={13} className="text-up" /> : <Share2 size={13} />}
           </button>
 
           <button

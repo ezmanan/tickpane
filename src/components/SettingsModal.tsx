@@ -1,6 +1,7 @@
-import React from 'react';
-import { RotateCcw, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, RotateCcw, Upload, X } from 'lucide-react';
 import { POLL_INTERVAL_OPTIONS, TIMEZONES } from '../config/chartConfig';
+import { preferencesStore } from '../store/preferencesStore';
 import type { UserPreferences } from '../types/market';
 
 interface SettingsModalProps {
@@ -18,7 +19,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onUpdatePrefs,
   onResetAll,
 }) => {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setImportMsg(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
+
+  const handleExport = () => {
+    const blob = new Blob([JSON.stringify(prefs, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `apexterm-preferences-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setImportMsg({ ok: true, text: 'Preferences exported to JSON file.' });
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 512 * 1024) {
+      setImportMsg({ ok: false, text: 'File too large (max 512 KB).' });
+      return;
+    }
+    try {
+      const text = await file.text();
+      const res = preferencesStore.importPreferences(text);
+      if (res.ok) {
+        setImportMsg({ ok: true, text: 'Preferences imported and applied.' });
+      } else {
+        setImportMsg({ ok: false, text: res.error });
+      }
+    } catch {
+      setImportMsg({ ok: false, text: 'Could not read the selected file.' });
+    }
+  };
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Settings" onClick={onClose}>
@@ -99,9 +145,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             />
           </div>
 
+          <div className="setting-row">
+            <div>
+              <div className="setting-title">Backup &amp; Restore</div>
+              <div className="setting-desc">Export or import watchlist, favorites, custom symbols &amp; S/R levels</div>
+            </div>
+            <div className="setting-btn-pair">
+              <button type="button" className="btn btn-xs btn-ghost" onClick={handleExport}>
+                <Download size={12} />
+                <span>Export</span>
+              </button>
+              <button type="button" className="btn btn-xs btn-ghost" onClick={() => fileRef.current?.click()}>
+                <Upload size={12} />
+                <span>Import</span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                style={{ display: 'none' }}
+                onChange={(e) => void handleImportFile(e)}
+              />
+            </div>
+          </div>
+
+          {importMsg && (
+            <div className={`setting-status ${importMsg.ok ? 'text-up' : 'text-down'}`}>
+              {importMsg.text}
+            </div>
+          )}
+
           <div className="setting-note">
-            All terminal preferences (watchlist, favorites, theme, symbol, timeframe, studies, and
-            local S/R levels) are saved automatically to <code>localStorage</code>.
+            All terminal preferences are saved automatically to <code>localStorage</code>.
           </div>
         </div>
 

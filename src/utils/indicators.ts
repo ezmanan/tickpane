@@ -137,6 +137,68 @@ export function computeVWAP(candles: Candle[], interval: TimeframeValue): number
   return cumVol > 0 ? cumPV / cumVol : null;
 }
 
+/** Wilder's Average True Range (ATR) */
+export function computeATR(candles: Candle[], period = 14): number | null {
+  if (candles.length <= period || period <= 0) return null;
+  const trs: number[] = [];
+  for (let i = 1; i < candles.length; i++) {
+    const c = candles[i];
+    const prevClose = candles[i - 1].close;
+    const tr = Math.max(
+      c.high - c.low,
+      Math.abs(c.high - prevClose),
+      Math.abs(c.low - prevClose),
+    );
+    trs.push(tr);
+  }
+  if (trs.length < period) return null;
+  let atr = trs.slice(0, period).reduce((acc, v) => acc + v, 0) / period;
+  for (let i = period; i < trs.length; i++) {
+    atr = (atr * (period - 1) + trs[i]) / period;
+  }
+  return atr;
+}
+
+/** Stochastic RSI %K (smoothed with 3-bar SMA). */
+export function computeStochRSIK(
+  closes: number[],
+  rsiPeriod = 14,
+  stochPeriod = 14,
+  smoothK = 3,
+): number | null {
+  const needed = rsiPeriod + stochPeriod + smoothK;
+  if (closes.length < needed) return null;
+
+  const rsiSeries: number[] = [];
+  let gainSum = 0;
+  let lossSum = 0;
+  for (let i = 1; i <= rsiPeriod; i++) {
+    const diff = closes[i] - closes[i - 1];
+    if (diff >= 0) gainSum += diff;
+    else lossSum += -diff;
+  }
+  let avgGain = gainSum / rsiPeriod;
+  let avgLoss = lossSum / rsiPeriod;
+  rsiSeries.push(avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss));
+
+  for (let i = rsiPeriod + 1; i < closes.length; i++) {
+    const diff = closes[i] - closes[i - 1];
+    avgGain = (avgGain * (rsiPeriod - 1) + (diff > 0 ? diff : 0)) / rsiPeriod;
+    avgLoss = (avgLoss * (rsiPeriod - 1) + (diff < 0 ? -diff : 0)) / rsiPeriod;
+    rsiSeries.push(avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss));
+  }
+
+  if (rsiSeries.length < stochPeriod + smoothK - 1) return null;
+  const rawK: number[] = [];
+  for (let i = stochPeriod - 1; i < rsiSeries.length; i++) {
+    const windowSlice = rsiSeries.slice(i - stochPeriod + 1, i + 1);
+    const lo = Math.min(...windowSlice);
+    const hi = Math.max(...windowSlice);
+    rawK.push(hi > lo ? ((rsiSeries[i] - lo) / (hi - lo)) * 100 : 50);
+  }
+  return computeSMA(rawK, smoothK);
+}
+
 export function computeIndicatorSnapshot(
   symbol: string,
   interval: TimeframeValue,
@@ -164,6 +226,8 @@ export function computeIndicatorSnapshot(
     macd: computeMACD(closes, 12, 26, 9),
     bollinger: computeBollinger(closes, 20, 2),
     vwap: computeVWAP(candles, interval),
+    atr14: computeATR(candles, 14),
+    stochRsiK: computeStochRSIK(closes, 14, 14, 3),
     volumeCurrent: volCurrent,
     volumeAvg20: volAvg20,
     volumeRatio: volAvg20 && volAvg20 > 0 ? volCurrent / volAvg20 : null,

@@ -1,23 +1,51 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to **ApexTerm** ([https://charts.mymn.me](https://charts.mymn.me)) are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.2.0] - 2026-12-20
+
+### Added
+- **80-instrument global market catalog:** Expanded to 28 live Binance crypto spot pairs, 18 major US stocks, 14 forex major/cross pairs, 10 global indices/ETFs, and 10 macro/commodity/yield instruments. All 28 Binance pairs validated against live `/api/v3/ticker/24hr`.
+- **Markets Overview upgrades:** Added live **Crypto Pulse Strip** (breadth up/down, top gainer, top loser, highest 24h volume), category item counts, sortable columns (Instrument, Last Price, 24h %, 24h Vol), and one-click Watchlist toggle buttons.
+- **Enhanced Symbol Search (`Ctrl+K` / `/`):** Added Recent Symbols strip, live Binance prices & 24h % right inside search rows, search clear button, and smart bare-ticker parsing for forex (`EURUSD`), commodities (`XAUUSD`, `SILVER`, `WTI`), indices (`DXY`, `VIX`, `SPX`, `NDX`, `DJI`), and micro-cap meme tokens (8-decimal precision).
+- **Chart Toolbar upgrades:** Added one-click **Indicator Study Presets** (*Trend*, *Momentum*, *Volatility*, *Clear*) and **Copy Share Link** button (`#/chart?symbol=...&tf=...`).
+- **Shareable deep links:** App parses and applies `symbol` and `tf` query parameters from the URL hash on load and `hashchange`.
+- **Upgraded Fallback Canvas Chart:** Added Candles / Line / Area mode switch, Bollinger Bands (20, 2) overlay toggle, scroll-wheel zoom (40–240 bars), and horizontal crosshair with floating price axis tag.
+- **Extra live indicators & Market Stats:** Added Wilder **ATR (14)**, **Stoch RSI %K**, and a visual **24h Range Position bar** (`Low → High`).
+- **Settings Backup & Restore:** Added JSON export/import with schema sanitization for watchlist, favorites, custom symbols, local S/R levels, and settings.
+- **Live deployment metadata:** Added `https://charts.mymn.me` Open Graph tags and Cloudflare Workers Static Assets deployment docs (`wrangler.jsonc`).
+
+### Fixed
+- Removed `reloadReason` from `TradingViewChart`'s `useEffect` dependency array (stored in `useRef`) to guarantee the iframe only remounts on structural chart changes or explicit reload.
+- Matched TradingView `toolbar_bg` to `--bg-panel` (`#0e1014` dark / `#f5f7fa` light).
+- Added strict allow-list validation in `sanitizePreferences()` (`localStorage` + JSON imports) for theme, interval, chart style, studies, and timezone.
+- Added `Escape` key closing to `SettingsModal` and `ConfirmReloadModal`.
+- Updated `FallbackKlineChart` colors to match `tokens.css`.
+
+## [1.1.0] - 2026-12-20
+
+### Added
+- Interactive **Keyboard Shortcuts modal** (`?`) and full guarded shortcuts (`Ctrl+K`/`/`, `1`–`0` timeframes, `Alt+W`, `Alt+B`, `Alt+T`, `Alt+P`, `Alt+M`, `Alt+F`, `Esc`).
+- Arrow-key (`↑`/`↓` + `Enter`) navigation inside Symbol Search.
+- Mobile drawer backdrop scrim with pointer click-through prevention.
+- Grip notch indicator on the bottom-panel resizer handle.
+- Progressive responsive column hiding in Markets Overview.
+
+### Fixed
+- Fixed right-edge clipping of `24h %` pills and `TV Chart` labels inside the Watchlist panel.
+- Fixed bottom-panel resize glitch caused by TradingView iframe stealing pointer events and per-pixel React re-renders (switched to Pointer Capture + `requestAnimationFrame` + dynamic height clamping).
+- Added `hashchange` listener so `#/chart` ↔ `#/markets` URL changes update the view immediately without reloading.
+- Polished single-line headers across all 6 Indicators cards on `1440px` desktop.
+- Fixed mobile (`390×844`) symbol strip overflow and squished timeframe buttons.
 
 ## [1.0.0] - 2026-12-19
 
 ### Added
-- Institutional dark/light charting terminal UI built with React 19, TypeScript, and Vite 8.
+- Initial release of ApexTerm: React 19 + TypeScript + Vite 8 charting terminal.
 - Lazy-loaded official TradingView Advanced Chart widget (`tv.js`) isolated from 5-second market polling and WebSocket updates.
-- Real-time Binance public REST (`24hr` tickers, `klines`) and WebSocket (`@ticker`, `@aggTrade`, `@depth20@1000ms`) market data feeds with rate-limit backoff and offline/reconnect handling.
-- Real-data HTML5 Canvas candlestick fallback chart (volume, SMA 20, EMA 9, crosshair OHLCV) when `tv.js` is blocked, timed out, or offline.
-- Markets Overview (`#/markets`) lazy route that does not load `tv.js` until the user opens the Chart view.
-- Resizable bottom analytics panel with Indicators (SMA, EMA, Wilder RSI, MACD, Bollinger Bands, Session VWAP, Volume), rule-based Signals, Market Stats, Order Book, Recent Trades, Portfolio placeholder, and Widget Monitor diagnostics.
-- Filterable Watchlist, favorites, `Ctrl+K` symbol search with custom ticker parsing, and `localStorage`-persisted local S/R level notes.
-- Protect Drawings confirmation modal to warn before iframe-recreating actions.
-- Optional Windows launcher scripts (`start.bat`, `stop.bat`).
-- Public release preparation: `.gitignore`, `.env.example`, `src/config/env.ts`, `src/vite-env.d.ts`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md`.
-
-### Changed
-- Centralized public TradingView and Binance endpoint URLs in `src/config/env.ts` with `VITE_*` environment override support and scheme validation.
-- Removed a duplicate `restartPollTimer()` invocation during `MarketDataService.start()`.
+- Real-time Binance public REST & WebSocket feeds with rate-limit backoff and offline/reconnect handling.
+- Resizable bottom analytics panel (Indicators, Signals, Market Stats, Order Book, Recent Trades, Portfolio, Widget Monitor).
+- Watchlist, favorites, `localStorage`-persisted local S/R level notes, and Protect Drawings confirmation modal.
+- Public release hygiene: `.gitignore`, `.env.example`, `src/config/env.ts`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, and `CHANGELOG.md`.

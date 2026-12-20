@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Search, Star, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Clock, Plus, Search, Star, X } from 'lucide-react';
 import { ASSET_CLASS_LABELS, parseCustomSymbol } from '../config/symbols';
+import { marketStore } from '../store/marketStore';
 import type { AssetClass, MarketSymbol } from '../types/market';
+import { formatPercent, formatPrice } from '../utils/format';
 
 interface SymbolSearchModalProps {
   open: boolean;
@@ -9,6 +11,7 @@ interface SymbolSearchModalProps {
   activeSymbol: string;
   watchlist: string[];
   favorites: string[];
+  recentSymbols: string[];
   onClose: () => void;
   onSelect: (symbol: MarketSymbol) => void;
   onAddToWatchlist: (symbol: MarketSymbol) => void;
@@ -25,12 +28,33 @@ const FILTER_TABS: { value: 'all' | 'fav' | AssetClass; label: string }[] = [
   { value: 'commodities', label: 'Macro' },
 ];
 
+const SearchRowQuote: React.FC<{ symbol: MarketSymbol }> = React.memo(({ symbol }) => {
+  const quote = useSyncExternalStore(
+    (cb) => marketStore.subscribeQuote(symbol.tvSymbol, cb),
+    () => marketStore.getQuote(symbol.tvSymbol),
+  );
+  if (!symbol.binanceSymbol) {
+    return <span className="badge badge-info">TV</span>;
+  }
+  if (!quote) {
+    return <span className="badge badge-live">LIVE</span>;
+  }
+  const up = quote.changePercent24h >= 0;
+  return (
+    <span className="sr-quote mono">
+      <span>{formatPrice(quote.price, symbol.decimals)}</span>
+      <span className={up ? 'text-up' : 'text-down'}>{formatPercent(quote.changePercent24h)}</span>
+    </span>
+  );
+});
+
 export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
   open,
   symbols,
   activeSymbol,
   watchlist,
   favorites,
+  recentSymbols,
   onClose,
   onSelect,
   onAddToWatchlist,
@@ -56,6 +80,14 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
       window.removeEventListener('keydown', onKey);
     };
   }, [open, onClose]);
+
+  const recentList = useMemo(() => {
+    const map = new Map(symbols.map((s) => [s.tvSymbol, s]));
+    return recentSymbols
+      .map((id) => map.get(id))
+      .filter((s): s is MarketSymbol => Boolean(s))
+      .slice(0, 6);
+  }, [recentSymbols, symbols]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -120,7 +152,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             className="search-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search pair or enter custom symbol (e.g. BINANCE:PEPEUSDT, NASDAQ:META, FX:AUDUSD)…"
+            placeholder="Search 80+ markets or type custom (e.g. BINANCE:WIFUSDT, EURUSD, XAUUSD, INTC)…"
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown' && selectableCount > 0) {
                 e.preventDefault();
@@ -134,6 +166,19 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
               }
             }}
           />
+          {query && (
+            <button
+              type="button"
+              className="icon-btn icon-btn-sm"
+              onClick={() => {
+                setQuery('');
+                inputRef.current?.focus();
+              }}
+              aria-label="Clear search"
+            >
+              <X size={13} />
+            </button>
+          )}
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={15} />
           </button>
@@ -151,6 +196,30 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             </button>
           ))}
         </div>
+
+        {!query && recentList.length > 0 && (
+          <div className="recent-row">
+            <span className="recent-label">
+              <Clock size={11} />
+              <span>Recent</span>
+            </span>
+            <div className="recent-chips">
+              {recentList.map((s) => (
+                <button
+                  key={s.tvSymbol}
+                  type="button"
+                  className={`chip-btn mono ${s.tvSymbol === activeSymbol ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelect(s);
+                    onClose();
+                  }}
+                >
+                  {s.display}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="search-results" ref={resultsRef}>
           {customCandidate && (
@@ -185,8 +254,8 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
 
           {filtered.length === 0 && !customCandidate && (
             <div className="empty-state">
-              No matching symbols. Try entering an exchange-prefixed symbol like{' '}
-              <code>BINANCE:DOTUSDT</code> or <code>NASDAQ:AMZN</code>.
+              No matching symbols. Try entering <code>BINANCE:WIFUSDT</code>, <code>NASDAQ:INTC</code>,{' '}
+              <code>EURUSD</code>, or <code>XAUUSD</code>.
             </div>
           )}
 
@@ -222,13 +291,9 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                   <span className="sr-display">{s.display}</span>
                   <span className="sr-name">{s.name}</span>
                   <span className="sr-meta">
-                    <span className="badge badge-muted">{ASSET_CLASS_LABELS[s.assetClass]}</span>
-                    <span className="sr-exchange">{s.exchange}</span>
-                    {s.binanceSymbol ? (
-                      <span className="badge badge-live">LIVE</span>
-                    ) : (
-                      <span className="badge badge-info">TV</span>
-                    )}
+                    <span className="badge badge-muted hide-sm">{ASSET_CLASS_LABELS[s.assetClass]}</span>
+                    <span className="sr-exchange hide-sm">{s.exchange}</span>
+                    <SearchRowQuote symbol={s} />
                   </span>
                 </button>
 

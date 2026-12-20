@@ -9,7 +9,7 @@ import type {
   TimeframeValue,
   UserPreferences,
 } from '../types/market';
-import { clearPreferences, getDefaultPreferences, loadPreferences, savePreferences } from '../utils/storage';
+import { clearPreferences, getDefaultPreferences, loadPreferences, sanitizePreferences, savePreferences } from '../utils/storage';
 
 type Listener = () => void;
 
@@ -42,8 +42,31 @@ class PreferencesStore {
   }
 
   setActiveSymbol(activeSymbol: string) {
-    if (this.state.activeSymbol === activeSymbol) return;
-    this.patch({ activeSymbol });
+    const nextRecent = [
+      activeSymbol,
+      ...this.state.recentSymbols.filter((s) => s !== activeSymbol),
+    ].slice(0, 8);
+    if (this.state.activeSymbol === activeSymbol) {
+      if (this.state.recentSymbols[0] !== activeSymbol) {
+        this.patch({ recentSymbols: nextRecent });
+      }
+      return;
+    }
+    this.patch({ activeSymbol, recentSymbols: nextRecent });
+  }
+
+  importPreferences(rawJson: string): { ok: true } | { ok: false; error: string } {
+    try {
+      const parsed = JSON.parse(rawJson);
+      if (!parsed || typeof parsed !== 'object') {
+        return { ok: false, error: 'Invalid preferences JSON object.' };
+      }
+      const clean = sanitizePreferences(parsed);
+      this.commit(clean);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Failed to parse JSON.' };
+    }
   }
 
   setInterval(interval: TimeframeValue) {

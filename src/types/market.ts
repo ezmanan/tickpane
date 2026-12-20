@@ -144,6 +144,8 @@ export interface IndicatorSnapshot {
     bandwidth: number;
   } | null;
   vwap: number | null;
+  atr14: number | null;
+  stochRsiK: number | null;
   volumeCurrent: number;
   volumeAvg20: number | null;
   volumeRatio: number | null;
@@ -178,6 +180,7 @@ export interface UserPreferences {
   bottomPanelHeight: number;
   watchlist: string[]; // ordered array of tvSymbol
   favorites: string[]; // array of tvSymbol
+  recentSymbols: string[]; // last visited tvSymbol list (max 8)
   customSymbols: MarketSymbol[];
   savedLevels: SavedLevel[];
 }

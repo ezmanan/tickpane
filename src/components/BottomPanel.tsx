@@ -108,6 +108,10 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
             <span>0</span><span>30</span><span>50</span><span>70</span><span>100</span>
           </div>
         </div>
+        <div className="ind-subline">
+          <span>Stoch RSI %K</span>
+          <strong className="mono">{snap.stochRsiK !== null ? snap.stochRsiK.toFixed(1) : '—'}</strong>
+        </div>
       </div>
 
       <div className="ind-card">
@@ -136,8 +140,13 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
         </div>
         <div className="ind-rows">
           <div className="ind-row"><span>Upper</span><strong>{formatPrice(snap.bollinger?.upper, d)}</strong></div>
-          <div className="ind-row"><span>Middle</span><strong>{formatPrice(snap.bollinger?.middle, d)}</strong></div>
           <div className="ind-row"><span>Lower</span><strong>{formatPrice(snap.bollinger?.lower, d)}</strong></div>
+          <div className="ind-row">
+            <span>ATR (14)</span>
+            <strong>
+              {snap.atr14 !== null ? `${formatPrice(snap.atr14, d)} (${((snap.atr14 / snap.lastClose) * 100).toFixed(2)}%)` : '—'}
+            </strong>
+          </div>
         </div>
       </div>
 
@@ -188,8 +197,24 @@ const MarketDataView: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol
   const spreadBps =
     spread !== null && quote.bidPrice ? (spread / quote.bidPrice) * 10000 : null;
 
+  const range = quote.high24h - quote.low24h;
+  const rangePct = range > 0 ? Math.max(0, Math.min(100, ((quote.price - quote.low24h) / range) * 100)) : 50;
+
   return (
-    <div className="market-data-grid">
+    <div className="market-data-wrap">
+      <div className="range-bar-card">
+        <div className="range-bar-labels mono">
+          <span className="text-down">24h Low {formatPrice(quote.low24h, d)}</span>
+          <span className="text-muted">Position in Range: <strong>{rangePct.toFixed(1)}%</strong></span>
+          <span className="text-up">24h High {formatPrice(quote.high24h, d)}</span>
+        </div>
+        <div className="range-track">
+          <div className="range-fill" style={{ width: `${rangePct}%` }} />
+          <div className="range-dot" style={{ left: `${rangePct}%` }} />
+        </div>
+      </div>
+
+      <div className="market-data-grid">
       <div className="md-item"><span>Open 24h</span><strong>{formatPrice(quote.open24h, d)}</strong></div>
       <div className="md-item"><span>High 24h</span><strong className="text-up">{formatPrice(quote.high24h, d)}</strong></div>
       <div className="md-item"><span>Low 24h</span><strong className="text-down">{formatPrice(quote.low24h, d)}</strong></div>
@@ -210,6 +235,7 @@ const MarketDataView: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol
         <span>Data Source / Age</span>
         <strong>{quote.source} · {formatAge(quote.updatedAt)}</strong>
       </div>
+    </div>
     </div>
   );
 };

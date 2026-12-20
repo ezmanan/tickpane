@@ -50,6 +50,8 @@ const TradingViewChartInner: React.FC<TradingViewChartProps> = ({
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const widgetRef = useRef<TradingViewWidgetInstance | null>(null);
+  const reloadReasonRef = useRef(reloadReason);
+  reloadReasonRef.current = reloadReason;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -119,7 +121,7 @@ const TradingViewChartInner: React.FC<TradingViewChartProps> = ({
           theme,
           style: chartStyle,
           locale: 'en',
-          toolbar_bg: isDark ? '#11141c' : '#f4f6f9',
+          toolbar_bg: isDark ? '#0e1014' : '#f5f7fa',
           enable_publishing: false,
           allow_symbol_change: true,
           hide_top_toolbar: hideTopToolbar,
@@ -136,7 +138,7 @@ const TradingViewChartInner: React.FC<TradingViewChartProps> = ({
         });
 
         widgetRef.current = widget;
-        telemetryStore.recordWidgetMount(containerId, symbol, interval, reloadReason);
+        telemetryStore.recordWidgetMount(containerId, symbol, interval, reloadReasonRef.current);
       } catch {
         // Error state is already recorded inside loadTradingViewScript -> telemetryStore
       }
@@ -158,7 +160,6 @@ const TradingViewChartInner: React.FC<TradingViewChartProps> = ({
     hideSideToolbar,
     hideTopToolbar,
     reloadNonce,
-    reloadReason,
     simulateBlocked,
   ]);
 

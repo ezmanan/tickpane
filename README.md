@@ -1,123 +1,198 @@
+<div align="center">
+
 # ApexTerm
 
-ApexTerm is a standalone, client-only, TradingView-style charting terminal built with React, TypeScript, and Vite. It pairs the official free TradingView Advanced Chart widget (`tv.js`) with an independent, real-time Binance public market data feed so routine 5-second updates never reload the chart iframe or interrupt drawings.
+**Institutional-grade, client-only TradingView charting terminal with real-time Binance market data and strict iframe refresh isolation.**
 
-> **Status:** Client-only v1.0.0 frontend. No backend server, authentication, or order execution is included.
+[![Live Demo](https://img.shields.io/badge/Live%20Terminal-charts.mymn.me-2962ff?style=for-the-badge)](https://charts.mymn.me)
+[![React 19](https://img.shields.io/badge/React-19.3-61dafb?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite 8](https://img.shields.io/badge/Vite-8.4-646cff?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
+[![Cloudflare Workers](https://img.shields.io/badge/Hosted%20on-Cloudflare%20Workers-f38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+
+**[Open Live Terminal → https://charts.mymn.me](https://charts.mymn.me)** · [Features](#-features) · [Markets Coverage](#-markets-coverage-80-instruments) · [Architecture](#-architecture) · [Shortcuts](#-keyboard-shortcuts) · [Self-Hosting](#-deployment)
+
+</div>
 
 ---
 
-## Key Features
+## Overview
 
-- **Official TradingView Advanced Chart integration (`tv.js`)**
-  - Lazy-loaded only when the Chart view is opened (`#/markets` does not load `tv.js`).
-  - Supports crypto, stocks, forex, indices, and macro/commodities via TradingView symbols.
-  - Timeframes: `1m`, `3m`, `5m`, `15m`, `30m`, `1H`, `2H`, `4H`, `1D`, `1W`, `1M`.
-  - Chart styles: Candles, Hollow Candles, Bars (OHLC), Line, Area, Heikin Ashi, Baseline.
-  - Initial indicator study presets: SMA, EMA, RSI, MACD, Bollinger Bands, VWAP, Volume.
-  - Fullscreen toggle, dark/light theme toggle, configurable timezone, and optional drawing/top toolbar visibility.
-- **Iframe Refresh Isolation & Drawing Protection**
-  - Market data updates live in external stores (`marketStore`, `telemetryStore`) decoupled from `TradingViewChart`.
-  - Routine 5-second REST polls and WebSocket ticks never remount or reload the TradingView iframe.
-  - Optional **Protect Drawings** toggle prompts before symbol, timeframe, theme, chart type, study, or settings changes recreate the widget.
-  - Built-in **Widget Monitor** tab displays mount counts, polls since mount, WebSocket messages since mount, script status, and a blocked-script simulation toggle.
-- **Real-Time Public Market Data (Crypto / Binance)**
-  - Combined Binance WebSocket stream (`@ticker`, `@aggTrade`, `@depth20@1000ms`) with exponential backoff reconnect.
-  - Independent REST polling (`24hr` tickers and `klines`, default 5s, configurable to 10s / 30s / disabled) with HTTP 429/418 rate-limit backoff and offline detection.
-  - Zero fabricated prices: if feeds fail or are unavailable, the UI shows stale/unavailable states honestly.
-- **Fallback Candlestick Chart**
-  - When `s3.tradingview.com/tv.js` is blocked, timed out, or offline, an HTML5 Canvas candlestick chart renders real Binance klines (with volume bars, SMA 20, EMA 9, and OHLCV crosshair legend) for crypto pairs.
-- **Analytics & Terminal Panels**
-  - **Indicators:** Client-side SMA (20/50/200), EMA (9/21/50), Wilder RSI (14), MACD (12/26/9), Bollinger Bands (20, 2), Session VWAP, and Volume / SMA20 ratio.
-  - **Signals:** Rule-based bullish/bearish/neutral summary derived from computed indicators (informational only; not trading advice).
-  - **Market Stats:** 24h OHLC, weighted average price, best bid/ask, spread (and bps), base/quote volume, and trade count.
-  - **Order Book:** Top 12 bid/ask levels with cumulative size bars and bid/ask imbalance from Binance partial depth.
-  - **Recent Trades:** Live aggregated trade tape (`@aggTrade`).
+**ApexTerm** is a fast, standalone, browser-only charting workspace built for traders and quantitative developers who want an institutional terminal layout powered by the official free **TradingView Advanced Chart widget (`tv.js`)** — without losing drawings or resetting the chart every few seconds.
+
+Most TradingView wrapper sites accidentally remount the chart iframe whenever live price state updates. ApexTerm solves this by placing all live WebSocket ticks, 5-second REST polls, order book snapshots, trade prints, and technical indicators in isolated external stores (`useSyncExternalStore`) completely decoupled from the `TradingViewChart` component.
+
+> **Client-Only Architecture:** No backend server, no database, no login, and no API keys required. All market data comes directly from public, unauthenticated Binance APIs and TradingView's official widget.
+
+---
+
+## Live Demo
+
+- **Production Terminal:** [https://charts.mymn.me](https://charts.mymn.me)
+- **Markets Overview (lazy — does not load `tv.js`):** [https://charts.mymn.me/#/markets](https://charts.mymn.me/#/markets)
+- **Shareable Deep Links:** Open any pair & timeframe directly, e.g.
+  `https://charts.mymn.me/#/chart?symbol=BINANCE:BTCUSDT&tf=15`
+
+---
+
+## Features
+
+### Charting Engine
+- **Official TradingView `tv.js` Advanced Chart widget** — lazy-loaded only when the Chart view opens (`#/markets` keeps `tv.js` unloaded until needed).
+- **11 Timeframes:** `1m`, `3m`, `5m`, `15m`, `30m`, `1H`, `2H`, `4H`, `1D`, `1W`, `1M`.
+- **7 Chart Types:** Candles, Hollow Candles, Bars (OHLC), Line, Area, Heikin Ashi, Baseline.
+- **One-Click Study Presets:** *Trend* (`SMA + EMA + VOL`), *Momentum* (`RSI + MACD + VOL`), *Volatility* (`BB + VWAP + VOL`), and *Clear*, plus individual study toggles.
+- **Full TradingView Drawing Suite:** Trend lines, rays, channels, Fibonacci retracement & extension, rectangles/zones, brush, text annotations, ruler/measurement tools (toggleable via the **Drawings** toolbar button).
+- **Dark & Light Themes**, configurable timezone, fullscreen mode, and one-click **Copy Share Link** (`#/chart?symbol=...&tf=...`).
+
+### Iframe Refresh Isolation & Drawing Protection
+- **Zero-Reload Live Updates:** Routine 5-second REST polls and real-time WebSocket ticks never remount or reload the TradingView iframe.
+- **Protect Drawings Guard:** Optional shield toggle prompts for confirmation before any action that recreates the free `tv.js` iframe (symbol, timeframe, theme, chart type, studies, or toolbar changes).
+- **Widget Monitor Tab:** Live telemetry proving iframe stability — tracks total widget mounts, polls since mount, WebSocket messages since mount, script load latency, last error, and includes a **Test Blocked `tv.js` Fallback** button.
+
+### Real-Data Fallback Chart (When `tv.js` Is Blocked or Offline)
+- Automatically detects blocked scripts, ad-blockers, timeouts, or offline browsers and transitions to a **real Binance kline HTML5 Canvas chart** — zero fabricated candles.
+- Supports **Candles / Line / Area** modes, **Bollinger Bands (20, 2)** toggle, **SMA 20 & EMA 9** overlays, **scroll-wheel zoom** (40–240 bars), volume histogram, and full **crosshair OHLCV + floating price axis tag**.
+
+### Real-Time Market Data & Analytics (Binance Crypto Pairs)
+- **Combined WebSocket Stream:** `<pair>@ticker`, `<pair>@aggTrade`, and `<pair>@depth20@1000ms` with exponential backoff reconnection.
+- **Independent REST Polling:** Batched `24hr` tickers and `klines` (default `5s`; configurable to `10s`, `30s`, or `WS only`) with `HTTP 429` / `418` cooldown backoff honoring `Retry-After`.
+- **Resizable Bottom Analytics Panel** (smooth Pointer Capture drag resize, zero iframe stealing):
+  - **Indicators:** Single-row live readout for **SMA (20/50/200)**, **EMA (9/21/50)**, **RSI (14 Wilder) + Stoch RSI %K**, **MACD (12, 26, 9)**, **Bollinger Bands (20, 2) + ATR (14)**, and **Session VWAP + Volume / SMA20**.
+  - **Signals:** Rule-based bullish/bearish/neutral summary derived from computed indicators *(informational only — not financial advice)*.
+  - **Market Stats:** **24h Range Position bar** (`Low → High`), Open/High/Low, weighted avg price, best bid/ask, spread (and bps), base/quote volume, and 24h trade count.
+  - **Order Book:** Live top-12 bids/asks with cumulative depth bars, spread, and bid/ask volume imbalance.
+  - **Recent Trades:** Real-time aggregated trade tape (`@aggTrade`).
   - **Portfolio:** Honest placeholder stating no authenticated exchange account is connected.
-  - **Watchlist / Markets Overview / Local S/R Levels:** Filterable watchlist, favorites, custom TradingView symbol entry (`Ctrl+K` / `Cmd+K`), and `localStorage`-persisted support/resistance notes.
+
+### Search, Watchlist & Persistence
+- **Fast Symbol Search (`Ctrl+K` or `/`):** Arrow-key (`↑`/`↓` + `Enter`) navigation, category tabs, **Recent symbols** chips, live Binance prices right in search results, and smart custom ticker parsing (`BINANCE:WIFUSDT`, `NASDAQ:INTC`, `EURUSD`, `XAUUSD`, `DXY`).
+- **Sortable Watchlist & Favorites:** Sort by Symbol, Last Price, or 24h %; filter inline; show favorites only; hover overlay delete button.
+- **Local S/R Levels & Notes:** Save support/resistance/target/note price levels in `localStorage` with live `%` distance from current price.
+- **Backup & Restore:** Export and import all terminal preferences (watchlist, favorites, custom symbols, S/R levels, settings) as validated JSON inside **Settings**.
 
 ---
 
-## Technology Stack
+## Markets Coverage (80 Instruments)
 
-- **UI Framework:** React 19, TypeScript 5.9 (strict mode)
-- **Build Tool:** Vite 8 (with lazy code-splitting for `ChartWorkspace`)
-- **Icons:** `lucide-react`
-- **State Management:** External stores + `useSyncExternalStore` (minimal re-renders)
-- **Styling:** Plain CSS with custom design tokens (`src/styles/tokens.css`)
-- **External Data / Charting:** TradingView `tv.js` widget, Binance public REST & WebSocket APIs
+| Category | Count | Live External Quote Feed | Included Instruments |
+| --- | :---: | :---: | --- |
+| **Crypto** | **28** | Binance REST + WS (`LIVE`) | `BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `AVAX`, `LINK`, `DOGE`, `SUI`, `TRX`, `TON`, `DOT`, `LTC`, `BCH`, `XLM`, `ATOM`, `NEAR`, `APT`, `ARB`, `OP`, `INJ`, `UNI`, `AAVE`, `FIL`, `ETC`, `SHIB`, `PEPE` *(all `/USDT`)* |
+| **Stocks** | **18** | Inside TradingView iframe | `AAPL`, `NVDA`, `MSFT`, `TSLA`, `AMZN`, `META`, `GOOGL`, `NFLX`, `AMD`, `AVGO`, `PLTR`, `COIN`, `MSTR`, `JPM`, `V`, `MA`, `BRK.B`, `XOM` |
+| **Forex** | **14** | Inside TradingView iframe | `EUR/USD`, `GBP/USD`, `USD/JPY`, `USD/CHF`, `AUD/USD`, `USD/CAD`, `NZD/USD`, `EUR/GBP`, `EUR/JPY`, `GBP/JPY`, `AUD/JPY`, `EUR/CHF`, `EUR/AUD`, `GBP/CHF` |
+| **Indices** | **10** | Inside TradingView iframe | `SPY`, `QQQ`, `DIA`, `IWM`, `SPX`, `NDX`, `DJI`, `DXY`, `VIX`, `NI225` |
+| **Macro** | **10** | Inside TradingView iframe | `XAU/USD` (Gold), `XAG/USD` (Silver), `WTI OIL`, `BRENT`, `NATGAS`, `COPPER`, `XPT/USD` (Platinum), `US10Y`, `US02Y`, `US30Y` |
+
+> Need something not listed? Press `Ctrl+K` or `/` and enter any valid TradingView symbol (e.g. `COINBASE:BTCUSD`, `NYSE:DIS`, `OANDA:XAUUSD`, `BINANCE:WIFUSDT`).
+
+**Markets Overview** (`#/markets`) adds a live **Crypto Pulse Strip** (breadth up/down, top gainer, top loser, highest 24h volume), category counts, sortable columns, and one-click Watchlist toggle buttons.
 
 ---
 
-## Architecture Overview
+## Keyboard Shortcuts
+
+Press **`?`** anywhere in the terminal to open the interactive cheat-sheet. Shortcuts automatically pause while typing in inputs or when a modal is open.
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+K` / `Cmd+K` / `/` | Open Symbol Search |
+| `↑` / `↓` / `Enter` | Navigate & open highlighted search result |
+| `1` – `9`, `0` | Switch timeframe (`1m`, `5m`, `15m`, `30m`, `1H`, `2H`, `4H`, `1D`, `1W`, `1M`) |
+| `Alt+W` | Toggle right Watchlist panel |
+| `Alt+B` | Toggle bottom analytics panel |
+| `Alt+T` | Toggle Dark / Light theme |
+| `Alt+P` | Toggle Protect Drawings confirmation |
+| `Alt+M` | Switch between Chart and Markets Overview |
+| `Alt+F` | Toggle fullscreen terminal |
+| `?` | Show Keyboard Shortcuts dialog |
+| `Esc` | Close open modal, dropdown menu, or mobile drawer |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Feeds["Public Browser Feeds (No Keys)"]
+        BR["Binance REST\n(/ticker/24hr, /klines)"]
+        BW["Binance WebSocket\n(@ticker, @aggTrade, @depth20)"]
+        TV["TradingView tv.js\n(Lazy Singleton Loader)"]
+    end
+
+    subgraph Stores["Isolated External Stores"]
+        MS["marketStore"]
+        TS["telemetryStore"]
+        PS["preferencesStore\n(localStorage)"]
+    end
+
+    subgraph UI["React 19 Terminal UI"]
+        STRIP["Symbol Strip / Watchlist /\nMarkets Overview"]
+        BOT["Bottom Panel\n(Indicators, Signals, Stats,\nOrder Book, Tape, Monitor)"]
+        CHART["TradingViewChart\n(React.memo · Isolated iframe)"]
+        FB["FallbackKlineChart\n(Real-data HTML5 Canvas)"]
+    end
+
+    BR --> MS
+    BW --> MS
+    BR --> TS
+    BW --> TS
+    TV --> CHART
+    MS --> STRIP
+    MS --> BOT
+    MS --> FB
+    TS --> BOT
+    PS -.->|"Only explicit user actions\n(symbol / TF / theme / style / studies)"| CHART
+```
+
+### Project Structure
 
 ```text
-├── index.html                  # App shell (tv.js intentionally omitted for lazy loading)
-├── vite.config.ts              # Vite configuration
-├── tsconfig.json               # Strict TypeScript compiler config
-├── start.bat / stop.bat        # Optional Windows dev-server launcher scripts
-├── .env.example                # Optional public endpoint override template
+├── index.html                        # App shell & Open Graph meta (tv.js omitted for lazy load)
+├── vite.config.ts                    # Vite 8 build config (lazy ChartWorkspace code-split)
+├── tsconfig.json                     # Strict TypeScript compiler configuration
+├── .env.example                      # Optional public endpoint override template
+├── start.bat / stop.bat              # Optional Windows dev-server launchers
 └── src/
-    ├── main.tsx                # React entry point
-    ├── App.tsx                 # Top-level layout, routing (#/chart, #/markets), reload guards
-    ├── vite-env.d.ts           # Vite import.meta.env type definitions
+    ├── main.tsx                      # React root entry point
+    ├── App.tsx                       # Layout shell, hash routing (?symbol=&tf=), shortcuts, guards
+    ├── vite-env.d.ts                 # Vite environment variable types
     ├── config/
-    │   ├── env.ts              # Validated public endpoint configuration (VITE_*)
-    │   ├── chartConfig.ts      # Timeframes, chart styles, study IDs, timezones, drawing guide
-    │   └── symbols.ts          # Default instrument catalog & custom symbol parser
+    │   ├── env.ts                    # Validated public endpoint configuration (VITE_*)
+    │   ├── chartConfig.ts            # Timeframes, styles, studies, timezones, drawing guide
+    │   └── symbols.ts                # 80-instrument global catalog & smart symbol parser
     ├── services/
-    │   ├── tvScriptLoader.ts   # Lazy singleton loader for TradingView tv.js + timeout/block handling
-    │   └── marketDataService.ts# Independent Binance REST polling & WebSocket manager
+    │   ├── tvScriptLoader.ts         # Lazy tv.js singleton loader with timeout/block detection
+    │   └── marketDataService.ts      # Independent Binance REST polling + WebSocket manager
     ├── store/
-    │   ├── marketStore.ts      # Quotes, klines, depth, trade tape, and indicator snapshots
-    │   ├── preferencesStore.ts # localStorage-persisted user preferences & watchlist
-    │   └── telemetryStore.ts   # Script load state, mount counters, poll/WS diagnostics
+    │   ├── marketStore.ts            # Quotes, klines, depth, trade tape, indicator snapshots
+    │   ├── preferencesStore.ts       # Validated localStorage preferences & recent symbols
+    │   └── telemetryStore.ts         # Script state, mount counters, poll/WS diagnostics
     ├── components/
     │   ├── chart/
-    │   │   ├── ChartWorkspace.tsx     # Price strip, toolbar, fallback overlay, chart host
-    │   │   ├── TradingViewChart.tsx   # Memoized, isolated tv.js iframe host
-    │   │   └── FallbackKlineChart.tsx # Real Binance kline HTML5 Canvas fallback
-    │   ├── Header.tsx
-    │   ├── WatchlistPanel.tsx         # Watchlist, local S/R levels, and telemetry info
-    │   ├── BottomPanel.tsx            # Resizable analytics tabs
-    │   ├── PanelViews.tsx             # Order Book, Signals, and Portfolio views
-    │   ├── MarketsOverview.tsx        # Lazy route table (#/markets)
-    │   ├── SymbolSearchModal.tsx      # Ctrl+K symbol search & custom ticker input
-    │   ├── SettingsModal.tsx
-    │   ├── ConfirmReloadModal.tsx     # Protect Drawings confirmation modal
-    │   └── ErrorBoundary.tsx
+    │   │   ├── ChartWorkspace.tsx    # Symbol strip, toolbar, presets, share link, fallback host
+    │   │   ├── TradingViewChart.tsx  # Memoized, isolated tv.js iframe host
+    │   │   └── FallbackKlineChart.tsx# Interactive Canvas chart (Candles/Line/Area, BB, zoom)
+    │   ├── Header.tsx                # Top nav, connection badge, layout & shortcut controls
+    │   ├── WatchlistPanel.tsx        # Sortable watchlist, local S/R levels, telemetry info
+    │   ├── BottomPanel.tsx           # Pointer-captured resizable analytics panel
+    │   ├── PanelViews.tsx            # Order Book, Signals, and Portfolio views
+    │   ├── MarketsOverview.tsx       # Lazy #/markets table with pulse strip & sorting
+    │   ├── SymbolSearchModal.tsx     # Ctrl+K search, recent chips, live quotes, custom input
+    │   ├── SettingsModal.tsx         # Settings + JSON backup/restore
+    │   ├── ShortcutsModal.tsx        # Interactive keyboard shortcuts modal
+    │   ├── ConfirmReloadModal.tsx    # Protect Drawings confirmation dialog
+    │   └── ErrorBoundary.tsx         # Runtime error recovery boundaries
     ├── styles/
-    │   ├── tokens.css
-    │   ├── global.css
-    │   └── components.css
+    │   ├── tokens.css                # Dark/light CSS design tokens
+    │   ├── global.css                # Base reset, layout shell, shared UI primitives
+    │   └── components.css            # Terminal panels, tables, modals, responsive rules
     ├── types/
-    │   └── market.ts
+    │   └── market.ts                 # Shared TypeScript interfaces
     └── utils/
-        ├── format.ts
-        ├── indicators.ts
-        └── storage.ts
+        ├── format.ts                 # Price, signed delta, percent, compact volume formatters
+        ├── indicators.ts             # SMA, EMA, Wilder RSI, Stoch RSI, MACD, BB, VWAP, ATR
+        └── storage.ts                # Allow-list validated localStorage persistence
 ```
-
-### Data Flow & Iframe Isolation
-
-```text
-Binance REST (5s poll) ──┐
-                         ├──> marketStore ──> Symbol Strip, Watchlist, Indicators, Order Book, Tape
-Binance WebSocket ───────┘         (does NOT re-render TradingViewChart)
-
-User Action (Symbol / TF / Theme / Style / Studies / Manual Reload)
-                         └──> [Protect Drawings Gate] ──> TradingViewChart (tv.js iframe)
-```
-
----
-
-## Screenshots
-
-Screenshots are not yet committed to the repository. To add them later, place optimized PNG/WebP images in `docs/screenshots/` and link them here:
-
-- `docs/screenshots/chart-dark.png` — Main charting terminal (dark theme)
-- `docs/screenshots/chart-light.png` — Light theme view
-- `docs/screenshots/fallback-canvas.png` — Real-data fallback chart when `tv.js` is blocked
-- `docs/screenshots/markets-overview.png` — Markets Overview table (`#/markets`)
 
 ---
 
@@ -125,107 +200,116 @@ Screenshots are not yet committed to the repository. To add them later, place op
 
 ### Prerequisites
 
-- **Node.js** (LTS recommended; tested with v26.15.1 and npm 11.21.3)
-- **Internet access** in the browser to reach TradingView (`s3.tradingview.com`) and Binance public APIs (`api.binance.com`, `stream.binance.com`)
+- **Node.js** `20.19+` or `22+` LTS recommended
+- Browser internet access to `s3.tradingview.com`, `api.binance.com`, and `stream.binance.com`
 
-### Installation
+### Run Locally
 
 ```bash
 git clone <your-repo-url>
 cd <your-repo-directory>
 npm install
+npm run dev
 ```
 
-### Environment Variable Configuration (Optional)
+Open `http://localhost:5173`. On Windows, you can also double-click `start.bat` (starts dev server and opens browser) and `stop.bat` (stops port `5173`).
 
-No API keys or secrets are required. All public endpoints have safe built-in defaults. To override them locally:
+### Build Commands
 
-```bash
-cp .env.example .env.local
-```
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start Vite dev server on port `5173` |
+| `npm run typecheck` | Run strict TypeScript check (`tsc --noEmit`) |
+| `npm run build` | Type-check and compile production bundle to `dist/` |
+| `npm run preview` | Preview the built `dist/` bundle locally |
 
-Available optional variables (all client-bundled):
+### Optional Environment Variables
+
+No API keys or secrets are needed. Copy `.env.example` to `.env.local` only if you want to override the default public endpoints:
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `VITE_TRADINGVIEW_SCRIPT_URL` | `https://s3.tradingview.com/tv.js` | Official TradingView widget script (`https://` required) |
 | `VITE_BINANCE_REST_BASE` | `https://api.binance.com/api/v3` | Public Binance REST base URL (`https://` required) |
-| `VITE_BINANCE_WS_BASE` | `wss://stream.binance.com:9443/stream?streams=` | Public Binance combined WS stream URL (`wss://` required) |
+| `VITE_BINANCE_WS_BASE` | `wss://stream.binance.com:9443/stream?streams=` | Public Binance combined WebSocket URL (`wss://` required) |
 
-> **Security Warning:** Any variable prefixed with `VITE_` is exposed in the compiled browser bundle. Never place private API keys, exchange secrets, or authentication tokens in `.env` files for this frontend.
-
-### Development & Production Commands
-
-```bash
-# Start local dev server (default http://localhost:5173)
-npm run dev
-
-# Type-check only
-npm run typecheck
-
-# Type-check and build production bundle to dist/
-npm run build
-
-# Preview production build locally
-npm run preview
-```
-
-On Windows, you can also use `start.bat` (launches the dev server and opens `http://localhost:5173`) and `stop.bat` (stops the process listening on port `5173`).
-
-### Backend Setup
-
-Not applicable. This repository is a standalone frontend with no backend service.
+> **Security note:** Never place API keys, tokens, or secrets in `VITE_*` variables — Vite embeds them into the public browser bundle.
 
 ---
 
-## API Integration
+## Deployment
 
-- **TradingView Widget (`tv.js`):** Loaded lazily via `<script async src="https://s3.tradingview.com/tv.js">` in `src/services/tvScriptLoader.ts`.
-- **Binance Public REST API:**
-  - `GET /ticker/24hr?symbols=[...]` — 24h ticker snapshot for all configured Binance crypto pairs.
-  - `GET /klines?symbol=<PAIR>&interval=<TF>&limit=250` — Candlestick history used for client-side technical indicators and the fallback canvas chart.
-- **Binance Public WebSocket API:**
-  - `<pair>@ticker` — Live 24h rolling ticker updates for watchlist crypto pairs.
-  - `<pair>@aggTrade` — Live aggregated trade prints for the active crypto pair.
-  - `<pair>@depth20@1000ms` — Top-20 partial order book snapshots every 1s for the active crypto pair.
+ApexTerm builds to pure static files in `dist/`, making deployment free and effortless:
 
-All external endpoints are public and unauthenticated. Rate-limit responses (`HTTP 429` / `418`) trigger automatic cooldown backoff honoring `Retry-After` when provided.
+### Cloudflare Workers (Static Assets)
+The live site at **[charts.mymn.me](https://charts.mymn.me)** deploys automatically via Cloudflare Workers Static Assets using `wrangler.jsonc`:
+- **Build command:** `npm run build`
+- **Deploy command:** `npx wrangler deploy`
+- **Assets directory:** `./dist`
+
+### Self-Hosting (Caddy / Nginx)
+Build `dist/` and serve it from any static web server:
+```caddy
+charts.example.com {
+    root * /var/www/apexterm/dist
+    encode gzip
+    file_server
+}
+```
+
+If applying a strict reverse-proxy `Content-Security-Policy`, allow:
+- `script-src`: `'self' https://s3.tradingview.com`
+- `frame-src`: `https://www.tradingview.com https://s.tradingview.com https://www.tradingview-widget.com`
+- `style-src`: `'self' 'unsafe-inline' https://fonts.googleapis.com`
+- `font-src`: `'self' https://fonts.gstatic.com data:`
+- `img-src`: `'self' data: https://*.tradingview.com`
+- `connect-src`: `'self' https://api.binance.com wss://stream.binance.com:9443`
+
+---
+
+## Screenshots
+
+Screenshots are not yet checked into the repo. Visit the live deployment at **[https://charts.mymn.me](https://charts.mymn.me)**, or place captures under `docs/screenshots/` to embed them here:
+
+- `docs/screenshots/chart-dark.png` — Main terminal (dark theme)
+- `docs/screenshots/chart-light.png` — Light theme
+- `docs/screenshots/markets-overview.png` — 80-instrument Markets Overview
+- `docs/screenshots/fallback-canvas.png` — Real Binance kline fallback chart
 
 ---
 
 ## Known Limitations
 
 - **Free `tv.js` widget constraints:**
-  - There is no supported JS API to change symbol, timeframe, theme, chart style, or studies in-place; those changes recreate the widget iframe.
-  - Drawings created inside the TradingView iframe cannot be read or saved to `localStorage` by host-page JavaScript. Persistent server/local drawing storage requires TradingView's licensed Charting Library.
-  - Switching symbols via the widget's built-in symbol search does not notify the outer header or Binance feeds; use `Ctrl+K` or the Watchlist to keep them synchronized.
-- **Non-crypto quote feeds:** External REST/WS quotes, order book depth, trade tape, computed indicators, and the fallback canvas chart cover Binance crypto pairs only. Stocks, forex, indices, and macro instruments stream live directly inside the TradingView iframe.
-- **No trading / portfolio backend:** The Portfolio tab is an explicit placeholder; connecting real balances or submitting orders requires a separate secure backend.
-- **No automated test suite or linter configured yet:** Verification currently relies on `tsc --noEmit`, `vite build`, and manual/browser testing.
+  - TradingView's free widget exposes no JS API to change symbol, timeframe, theme, chart type, or studies in-place; those explicit actions recreate the iframe. Routine 5-second market updates **never** recreate it.
+  - Drawings created inside the TradingView iframe cannot be read or persisted to `localStorage` by host-page JS. Saving drawings across reloads requires TradingView's licensed Charting Library.
+  - Changing symbols via the widget's internal search bar does not notify the outer header or Binance feeds; use `Ctrl+K`, `/`, or the Watchlist to keep both synchronized.
+- **Non-crypto quote feeds:** External REST/WS quotes, order book depth, trade tape, client-side indicators, and the fallback canvas chart cover the 28 Binance crypto pairs (plus any custom `BINANCE:*` pair you add). Stocks, forex, indices, and macro instruments stream real data directly inside the TradingView iframe.
+- **Client-only / no automated test suite yet:** Verification currently uses strict `tsc --noEmit`, `vite build`, and manual/browser QA.
 
 ---
 
 ## Roadmap
 
-- Add automated unit tests (indicator math, symbol parsing, storage migration) and Playwright E2E checks.
-- Add ESLint + Prettier configuration and GitHub Actions CI workflow.
-- Support optional TradingView Charting Library adapter for persistent drawings/layouts (for licensed deployments).
-- Connect a separate authenticated backend gateway for portfolio balances, paper trading, and algorithmic order execution.
-- Add additional public exchange data adapters (e.g., Coinbase/Kraken) for broader crypto coverage and resilience.
+- Add automated unit tests (indicator math, symbol parsing, storage sanitization) with Vitest and Playwright E2E checks.
+- Add ESLint + Prettier configuration and CI workflow.
+- Add optional multi-chart split layout (2×1 / 2×2 grid).
+- Add browser-based price alerts (`localStorage` + Web Notifications API) for live crypto pairs.
+- Add additional public crypto exchange adapters (Coinbase / Kraken) for multi-venue fallback.
 
 ---
 
-## Contributing
+## Contributing & Security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on local development, code quality, pull requests, and security hygiene.
-
-For reporting vulnerabilities, see [SECURITY.md](SECURITY.md).
+- Contribution workflow & architecture rules: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Vulnerability reporting & `VITE_*` security guidance: [SECURITY.md](SECURITY.md)
+- Release history: [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
 ## License & Third-Party Notices
 
-- **Project license:** No license file has been selected yet. All rights are currently reserved by the repository owner until a `LICENSE` file is added.
-- **TradingView:** This project loads the official free TradingView widget script externally from TradingView's servers (`https://s3.tradingview.com/tv.js`) and does **not** redistribute or claim ownership of any TradingView code or trademarks. Usage is subject to TradingView's terms and policies.
-- **Binance:** Market data is fetched directly by the user's browser from Binance's public APIs; no exchange affiliation is implied.
-- **Dependencies:** All npm packages use permissive open-source licenses (`MIT`, `ISC`, `Apache-2.0`, `BSD-3-Clause`, and dev-only `MPL-2.0` via `lightningcss`).
+- **Project license:** No license file has been selected yet. All rights are reserved by the repository owner until a `LICENSE` file is added.
+- **TradingView:** Loaded externally from `https://s3.tradingview.com/tv.js` at runtime. This repository does **not** copy, redistribute, or claim ownership of any TradingView code or trademarks. Usage is subject to TradingView's terms.
+- **Binance:** Public market data is fetched directly by the user's browser from Binance's public APIs; no affiliation is implied.
+- **Open-source dependencies:** All npm packages use permissive licenses (`MIT`, `ISC`, `Apache-2.0`, `BSD-3-Clause`, and dev-only `MPL-2.0` via `lightningcss`).

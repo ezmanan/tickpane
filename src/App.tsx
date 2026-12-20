@@ -8,6 +8,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { SymbolSearchModal } from './components/SymbolSearchModal';
 import { WatchlistPanel } from './components/WatchlistPanel';
+import { TIMEFRAMES } from './config/chartConfig';
 import { parseCustomSymbol } from './config/symbols';
 import { marketDataService } from './services/marketDataService';
 import { preferencesStore } from './store/preferencesStore';
@@ -25,11 +26,23 @@ import type {
 // Lazy-load the ChartWorkspace chunk AND TradingView tv.js only when user opens the Chart view
 const LazyChartWorkspace = React.lazy(() => import('./components/chart/ChartWorkspace'));
 
+const VALID_TF_SET = new Set<string>(TIMEFRAMES.map((t) => t.value));
+
+function parseHashRoute(): { view: WorkspaceView; symbol?: string; tf?: TimeframeValue } {
+  if (typeof window === 'undefined') return { view: 'chart' };
+  const raw = window.location.hash || '';
+  const [pathPart, queryPart] = raw.split('?', 2);
+  const view: WorkspaceView = pathPart === '#/markets' ? 'markets' : 'chart';
+  if (!queryPart) return { view };
+  const params = new URLSearchParams(queryPart);
+  const sym = params.get('symbol')?.trim().toUpperCase() || undefined;
+  const tfRaw = params.get('tf')?.trim();
+  const tf = tfRaw && VALID_TF_SET.has(tfRaw) ? (tfRaw as TimeframeValue) : undefined;
+  return { view, symbol: sym, tf };
+}
+
 function getInitialView(): WorkspaceView {
-  if (typeof window !== 'undefined' && window.location.hash === '#/markets') {
-    return 'markets';
-  }
-  return 'chart';
+  return parseHashRoute().view;
 }
 
 export const App: React.FC = () => {
@@ -76,11 +89,32 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => {
-      setView(window.location.hash === '#/markets' ? 'markets' : 'chart');
+    const applyRouteFromHash = () => {
+      const route = parseHashRoute();
+      setView(route.view);
+      if (route.symbol) {
+        const existing = preferencesStore.findSymbol(route.symbol);
+        const parsed = existing ?? parseCustomSymbol(route.symbol);
+        if (parsed) {
+          if (parsed.custom) preferencesStore.addToWatchlist(parsed);
+          if (parsed.tvSymbol !== preferencesStore.getSnapshot().activeSymbol) {
+            setReloadReason(`URL symbol → ${parsed.tvSymbol}`);
+            preferencesStore.setActiveSymbol(parsed.tvSymbol);
+          }
+        }
+      }
+      if (route.tf && route.tf !== preferencesStore.getSnapshot().interval) {
+        setReloadReason(`URL timeframe → ${route.tf}`);
+        preferencesStore.setInterval(route.tf);
+      }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    applyRouteFromHash();
+    window.addEventListener('hashchange', applyRouteFromHash);
+    window.addEventListener('popstate', applyRouteFromHash);
+    return () => {
+      window.removeEventListener('hashchange', applyRouteFromHash);
+      window.removeEventListener('popstate', applyRouteFromHash);
+    };
   }, []);
 
   // Auto-collapse right drawer when entering compact mobile viewports so chart stays unobstructed
@@ -176,6 +210,25 @@ export const App: React.FC = () => {
     },
     [prefs.studies, runProtected],
   );
+
+  const handleRequestSetStudies = useCallback(
+    (next: StudyId[], label: string) => {
+      runProtected({ type: 'studies', value: next }, () => {
+        setReloadReason(`Studies preset → ${label}`);
+        preferencesStore.setStudies(next);
+      });
+    },
+    [runProtected],
+  );
+
+  const handleToggleWatchlist = useCallback((symbol: MarketSymbol) => {
+    const exists = preferencesStore.getSnapshot().watchlist.includes(symbol.tvSymbol);
+    if (exists) {
+      preferencesStore.removeFromWatchlist(symbol.tvSymbol);
+    } else {
+      preferencesStore.addToWatchlist(symbol);
+    }
+  }, []);
 
   const handleToggleTheme = useCallback(() => {
     const next: ThemeMode = prefs.theme === 'dark' ? 'light' : 'dark';
@@ -376,8 +429,10 @@ export const App: React.FC = () => {
         <ErrorBoundary title="Markets Overview Error">
           <MarketsOverview
             symbols={allSymbols}
+            watchlist={prefs.watchlist}
             favorites={prefs.favorites}
             onToggleFavorite={handleToggleFavorite}
+            onToggleWatchlist={handleToggleWatchlist}
             onOpenChart={handleSelectSymbol}
           />
         </ErrorBoundary>
@@ -409,6 +464,7 @@ export const App: React.FC = () => {
                   onRequestInterval={handleRequestInterval}
                   onRequestChartStyle={handleRequestChartStyle}
                   onRequestToggleStudy={handleRequestToggleStudy}
+                  onRequestSetStudies={handleRequestSetStudies}
                   onToggleSideToolbar={handleToggleSideToolbar}
                   onRequestManualReload={handleRequestManualReload}
                   onToggleFullscreen={handleToggleFullscreen}
@@ -469,6 +525,7 @@ export const App: React.FC = () => {
         activeSymbol={activeSymbol.tvSymbol}
         watchlist={prefs.watchlist}
         favorites={prefs.favorites}
+        recentSymbols={prefs.recentSymbols}
         onClose={() => setSearchOpen(false)}
         onSelect={handleSelectSymbol}
         onAddToWatchlist={handleAddToWatchlist}

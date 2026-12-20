@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ShieldAlert, X } from 'lucide-react';
 import type { PendingReloadAction } from '../types/market';
 
@@ -32,6 +32,15 @@ export const ConfirmReloadModal: React.FC<ConfirmReloadModalProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  useEffect(() => {
+    if (!action) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [action, onCancel]);
+
   if (!action) return null;
 
   return (
