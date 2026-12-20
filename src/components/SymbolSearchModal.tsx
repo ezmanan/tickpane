@@ -152,7 +152,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             className="search-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 80+ markets or type custom (e.g. BINANCE:WIFUSDT, EURUSD, XAUUSD, INTC)…"
+            placeholder="Search 148 markets or type custom (e.g. BINANCE:WIFUSDT, EURUSD, XAUUSD, INTC)…"
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown' && selectableCount > 0) {
                 e.preventDefault();

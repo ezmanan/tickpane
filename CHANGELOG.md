@@ -4,6 +4,11 @@ All notable changes to **ApexTerm** ([https://charts.mymn.me](https://charts.mym
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-20
+
+### Added
+- Expanded crypto catalog from 28 to **96 verified live Binance Spot USDT pairs** (148 total instruments across Crypto, Stocks, Forex, Indices, and Macro), covering L1s, L2s/interop, DeFi/RWA, AI/infra, gaming/metaverse, meme coins, and tokenized gold (`PAXG`, `XAUT`). Every pair verified active with HTTP `200` on Binance `/api/v3/ticker/24hr`.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added

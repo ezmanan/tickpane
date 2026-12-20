@@ -10,7 +10,7 @@
 [![Vite 8](https://img.shields.io/badge/Vite-8.4-646cff?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 [![Cloudflare Workers](https://img.shields.io/badge/Hosted%20on-Cloudflare%20Workers-f38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 
-**[Open Live Terminal → https://charts.mymn.me](https://charts.mymn.me)** · [Features](#-features) · [Markets Coverage](#-markets-coverage-80-instruments) · [Architecture](#-architecture) · [Shortcuts](#-keyboard-shortcuts) · [Self-Hosting](#-deployment)
+**[Open Live Terminal → https://charts.mymn.me](https://charts.mymn.me)** · [Features](#-features) · [Markets Coverage](#-markets-coverage-148-instruments) · [Architecture](#-architecture) · [Shortcuts](#-keyboard-shortcuts) · [Self-Hosting](#-deployment)
 
 </div>
 
@@ -73,11 +73,11 @@ Most TradingView wrapper sites accidentally remount the chart iframe whenever li
 
 ---
 
-## Markets Coverage (80 Instruments)
+## Markets Coverage (148 Instruments)
 
 | Category | Count | Live External Quote Feed | Included Instruments |
 | --- | :---: | :---: | --- |
-| **Crypto** | **28** | Binance REST + WS (`LIVE`) | `BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `AVAX`, `LINK`, `DOGE`, `SUI`, `TRX`, `TON`, `DOT`, `LTC`, `BCH`, `XLM`, `ATOM`, `NEAR`, `APT`, `ARB`, `OP`, `INJ`, `UNI`, `AAVE`, `FIL`, `ETC`, `SHIB`, `PEPE` *(all `/USDT`)* |
+| **Crypto** | **96** | Binance REST + WS (`LIVE`) | L1/Majors (`BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `AVAX`, `SUI`, `TRX`, `TON`, `DOT`, `LTC`, `BCH`, `XLM`, `ATOM`, `NEAR`, `APT`, `HBAR`, `ALGO`, `ICP`, `VET`, `FTM`, `SEI`, `TIA`, `EGLD`, `ETC`, `FLOW`, `MINA`, `KAVA`, `ZIL`, `IOTA`, `QTUM`), L2/Interop (`ARB`, `OP`, `STRK`, `ZK`, `POL`, `STX`, `IMX`, `ZRO`, `QNT`), DeFi/RWA (`LINK`, `INJ`, `UNI`, `AAVE`, `MKR`, `ENA`, `EIGEN`, `ONDO`, `OM`, `PENDLE`, `LDO`, `CRV`, `SNX`, `COMP`, `SUSHI`, `1INCH`, `CAKE`, `RUNE`, `DYDX`, `GMX`, `JUP`, `JTO`, `RAY`, `PYTH`), AI/Infra (`TAO`, `RENDER`, `FET`, `WLD`, `VIRTUAL`, `ARKM`, `GRT`, `FIL`, `AR`, `ENS`, `THETA`), Gaming (`GALA`, `SAND`, `MANA`, `AXS`, `BEAMX`, `NOT`, `CHZ`), Memes (`DOGE`, `SHIB`, `PEPE`, `WIF`, `BONK`, `FLOKI`, `PENGU`, `TRUMP`, `MEME`, `NEIRO`, `BOME`), Gold (`PAXG`, `XAUT`) — *all `/USDT`* |
 | **Stocks** | **18** | Inside TradingView iframe | `AAPL`, `NVDA`, `MSFT`, `TSLA`, `AMZN`, `META`, `GOOGL`, `NFLX`, `AMD`, `AVGO`, `PLTR`, `COIN`, `MSTR`, `JPM`, `V`, `MA`, `BRK.B`, `XOM` |
 | **Forex** | **14** | Inside TradingView iframe | `EUR/USD`, `GBP/USD`, `USD/JPY`, `USD/CHF`, `AUD/USD`, `USD/CAD`, `NZD/USD`, `EUR/GBP`, `EUR/JPY`, `GBP/JPY`, `AUD/JPY`, `EUR/CHF`, `EUR/AUD`, `GBP/CHF` |
 | **Indices** | **10** | Inside TradingView iframe | `SPY`, `QQQ`, `DIA`, `IWM`, `SPX`, `NDX`, `DJI`, `DXY`, `VIX`, `NI225` |
@@ -159,7 +159,7 @@ flowchart LR
     ├── config/
     │   ├── env.ts                    # Validated public endpoint configuration (VITE_*)
     │   ├── chartConfig.ts            # Timeframes, styles, studies, timezones, drawing guide
-    │   └── symbols.ts                # 80-instrument global catalog & smart symbol parser
+    │   └── symbols.ts                # 148-instrument global catalog & smart symbol parser
     ├── services/
     │   ├── tvScriptLoader.ts         # Lazy tv.js singleton loader with timeout/block detection
     │   └── marketDataService.ts      # Independent Binance REST polling + WebSocket manager
@@ -273,7 +273,7 @@ Screenshots are not yet checked into the repo. Visit the live deployment at **[h
 
 - `docs/screenshots/chart-dark.png` — Main terminal (dark theme)
 - `docs/screenshots/chart-light.png` — Light theme
-- `docs/screenshots/markets-overview.png` — 80-instrument Markets Overview
+- `docs/screenshots/markets-overview.png` — 148-instrument Markets Overview
 - `docs/screenshots/fallback-canvas.png` — Real Binance kline fallback chart
 
 ---
@@ -284,7 +284,7 @@ Screenshots are not yet checked into the repo. Visit the live deployment at **[h
   - TradingView's free widget exposes no JS API to change symbol, timeframe, theme, chart type, or studies in-place; those explicit actions recreate the iframe. Routine 5-second market updates **never** recreate it.
   - Drawings created inside the TradingView iframe cannot be read or persisted to `localStorage` by host-page JS. Saving drawings across reloads requires TradingView's licensed Charting Library.
   - Changing symbols via the widget's internal search bar does not notify the outer header or Binance feeds; use `Ctrl+K`, `/`, or the Watchlist to keep both synchronized.
-- **Non-crypto quote feeds:** External REST/WS quotes, order book depth, trade tape, client-side indicators, and the fallback canvas chart cover the 28 Binance crypto pairs (plus any custom `BINANCE:*` pair you add). Stocks, forex, indices, and macro instruments stream real data directly inside the TradingView iframe.
+- **Non-crypto quote feeds:** External REST/WS quotes, order book depth, trade tape, client-side indicators, and the fallback canvas chart cover the 96 Binance crypto pairs (plus any custom `BINANCE:*` pair you add). Stocks, forex, indices, and macro instruments stream real data directly inside the TradingView iframe.
 - **Client-only / no automated test suite yet:** Verification currently uses strict `tsc --noEmit`, `vite build`, and manual/browser QA.
 
 ---
