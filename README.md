@@ -9,6 +9,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite 8](https://img.shields.io/badge/Vite-8.4-646cff?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 [![Cloudflare Workers](https://img.shields.io/badge/Hosted%20on-Cloudflare%20Workers-f38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-26a69a?style=for-the-badge)](LICENSE)
 
 **[Open Live Terminal → https://charts.mymn.me](https://charts.mymn.me)** · [Features](#-features) · [Markets Coverage](#-markets-coverage-148-instruments) · [Architecture](#-architecture) · [Shortcuts](#-keyboard-shortcuts) · [Self-Hosting](#-deployment)
 
@@ -315,7 +316,7 @@ Made by **Manan** — [@ezmanan](https://github.com/ezmanan) · Repository: [git
 
 ## License & Third-Party Notices
 
-- **Project license:** No license file has been selected yet. All rights are reserved by the repository owner until a `LICENSE` file is added.
+- **Project license:** Released under the [MIT License](LICENSE) (`Copyright (c) 2026 Manan (ezmanan)`).
 - **TradingView:** Loaded externally from `https://s3.tradingview.com/tv.js` at runtime. This repository does **not** copy, redistribute, or claim ownership of any TradingView code or trademarks. Usage is subject to TradingView's terms.
 - **Binance:** Public market data is fetched directly by the user's browser from Binance's public APIs; no affiliation is implied.
 - **Open-source dependencies:** All npm packages use permissive licenses (`MIT`, `ISC`, `Apache-2.0`, `BSD-3-Clause`, and dev-only `MPL-2.0` via `lightningcss`).
