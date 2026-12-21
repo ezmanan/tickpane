@@ -1,6 +1,6 @@
 <div align="center">
 
-# ApexTerm
+# TickPane
 
 **Institutional-grade, client-only TradingView charting terminal with real-time Binance market data and strict iframe refresh isolation.**
 
@@ -19,9 +19,9 @@
 
 ## Overview
 
-**ApexTerm** is a fast, standalone, browser-only charting workspace built for traders and quantitative developers who want an institutional terminal layout powered by the official free **TradingView Advanced Chart widget (`tv.js`)** — without losing drawings or resetting the chart every few seconds.
+**TickPane** is a fast, standalone, browser-only charting workspace built for traders and quantitative developers who want an institutional terminal layout powered by the official free **TradingView Advanced Chart widget (`tv.js`)** — without losing drawings or resetting the chart every few seconds.
 
-Most TradingView wrapper sites accidentally remount the chart iframe whenever live price state updates. ApexTerm solves this by placing all live WebSocket ticks, 5-second REST polls, order book snapshots, trade prints, and technical indicators in isolated external stores (`useSyncExternalStore`) completely decoupled from the `TradingViewChart` component.
+Most TradingView wrapper sites accidentally remount the chart iframe whenever live price state updates. TickPane solves this by placing all live WebSocket ticks, 5-second REST polls, order book snapshots, trade prints, and technical indicators in isolated external stores (`useSyncExternalStore`) completely decoupled from the `TradingViewChart` component.
 
 > **Client-Only Architecture:** No backend server, no database, no login, and no API keys required. All market data comes directly from public, unauthenticated Binance APIs and TradingView's official widget.
 
@@ -248,7 +248,7 @@ No API keys or secrets are needed. Copy `.env.example` to `.env.local` only if y
 
 ## Deployment
 
-ApexTerm builds to pure static files in `dist/`, making deployment free and effortless:
+TickPane builds to pure static files in `dist/`, making deployment free and effortless:
 
 ### Cloudflare Workers (Static Assets)
 The live site at **[charts.mymn.me](https://charts.mymn.me)** deploys automatically via Cloudflare Workers Static Assets using `wrangler.jsonc`:
@@ -260,7 +260,7 @@ The live site at **[charts.mymn.me](https://charts.mymn.me)** deploys automatica
 Build `dist/` and serve it from any static web server:
 ```caddy
 charts.example.com {
-    root * /var/www/apexterm/dist
+    root * /var/www/tickpane/dist
     encode gzip
     file_server
 }
@@ -318,7 +318,7 @@ Screenshots are not yet checked into the repo. Visit the live deployment at **[h
 
 ## Author
 
-Made by **Manan** — [@ezmanan](https://github.com/ezmanan) · Repository: [github.com/ezmanan/apexterm](https://github.com/ezmanan/apexterm) · Live: [charts.mymn.me](https://charts.mymn.me)
+Made by **Manan** — [@ezmanan](https://github.com/ezmanan) · Repository: [github.com/ezmanan/tickpane](https://github.com/ezmanan/tickpane) · Live: [charts.mymn.me](https://charts.mymn.me)
 
 ---
 

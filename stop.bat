@@ -1,5 +1,5 @@
 @echo off
-title ApexTerm Stop
+title TickPane Stop
 set PORT=5173
 set FOUND=0
 
@@ -8,12 +8,12 @@ for /f "tokens=5" %%p in ('netstat -ano ^| findstr /R /C:":%PORT% .*LISTENING"')
   taskkill /PID %%p /T /F >nul 2>nul
 )
 
-taskkill /FI "WINDOWTITLE eq ApexTerm Dev Server*" /T /F >nul 2>nul
+taskkill /FI "WINDOWTITLE eq TickPane Dev Server*" /T /F >nul 2>nul
 
 if "%FOUND%"=="1" (
-  echo ApexTerm stopped.
+  echo TickPane stopped.
 ) else (
-  echo ApexTerm was not running.
+  echo TickPane was not running.
 )
 timeout /t 2 >nul
 exit /b 0

@@ -45,7 +45,7 @@ function showBrowserNotification(toast: AlertToast) {
   try {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const dir = toast.condition === 'above' ? 'crossed above' : 'crossed below';
-    new Notification(`ApexTerm Alert: ${toast.display}`, {
+    new Notification(`TickPane Alert: ${toast.display}`, {
       body: `${dir} ${formatPrice(toast.targetPrice, toast.decimals)} (now ${formatPrice(toast.livePrice, toast.decimals)})${toast.note ? ` · ${toast.note}` : ''}`,
     });
   } catch {

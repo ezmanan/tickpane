@@ -24,7 +24,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('[ApexTerm ErrorBoundary]', error, info.componentStack);
+    console.error('[TickPane ErrorBoundary]', error, info.componentStack);
   }
 
   private handleReset = () => {

@@ -1,8 +1,14 @@
 # Changelog
 
-All notable changes to **ApexTerm** ([https://charts.mymn.me](https://charts.mymn.me)) are documented in this file.
+All notable changes to **TickPane** (formerly ApexTerm, [https://charts.mymn.me](https://charts.mymn.me)) are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.1.0] - 2026-12-21
+
+### Changed
+- **Rebranded to TickPane:** Renamed application branding, metadata, package (`tickpane`), Cloudflare Worker (`wrangler.jsonc`), repository links (`github.com/ezmanan/tickpane`), notifications, and backup export filenames from ApexTerm to **TickPane**.
+- **Seamless `localStorage` migration:** Automatically migrates existing `apexterm_preferences_v1` user preferences (watchlist, favorites, custom symbols, S/R levels, price alerts, and panel sizes) into `tickpane_preferences_v1` on first load.
 
 ## [2.0.0] - 2026-12-21
 

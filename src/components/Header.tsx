@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           className="brand"
           onClick={() => onChangeView('chart')}
-          title="ApexTerm — Institutional Trading Terminal"
+          title="TickPane — Institutional Trading Terminal"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
             <rect x="1.5" y="1.5" width="21" height="21" rx="3" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeWidth="1.5" />
@@ -113,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
             <line x1="6" y1="18.8" x2="18.5" y2="18.8" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.55" />
           </svg>
           <span className="brand-name">
-            APEX<span className="brand-sub">TERM</span>
+            TICK<span className="brand-sub">PANE</span>
           </span>
         </button>
 

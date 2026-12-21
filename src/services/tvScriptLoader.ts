@@ -42,7 +42,7 @@ declare global {
 }
 
 export const TV_SCRIPT_URL = APP_ENV.tvScriptUrl;
-const SCRIPT_ELEMENT_ID = 'apexterm-tradingview-tv-js';
+const SCRIPT_ELEMENT_ID = 'tickpane-tradingview-tv-js';
 const LOAD_TIMEOUT_MS = 12000;
 
 let inFlightPromise: Promise<void> | null = null;

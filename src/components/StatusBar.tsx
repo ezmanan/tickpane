@@ -104,7 +104,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({ activeAlertCoun
           </a>
         </span>
         <span className="footer-sep hide-sm">·</span>
-        <a href="https://github.com/ezmanan/apexterm" target="_blank" rel="noopener noreferrer" className="credit-link">
+        <a href="https://github.com/ezmanan/tickpane" target="_blank" rel="noopener noreferrer" className="credit-link">
           GitHub
         </a>
       </div>

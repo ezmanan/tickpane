@@ -19,7 +19,12 @@ import {
   computeStochRSIK,
   computeVWAP,
 } from '../src/utils/indicators.ts';
-import { sanitizePreferences } from '../src/utils/storage.ts';
+import {
+  LEGACY_STORAGE_KEY,
+  loadPreferences,
+  sanitizePreferences,
+  STORAGE_KEY,
+} from '../src/utils/storage.ts';
 import type { Candle } from '../src/types/market.ts';
 
 function makeCandles(count: number, startPrice = 100, step = 1): Candle[] {
@@ -212,5 +217,33 @@ describe('storage sanitization', () => {
     const capped = sanitizePreferences({ priceAlerts: manyAlerts });
     assert.equal(capped.priceAlerts.length, 100);
     assert.equal(capped.priceAlerts[0].note.length, 60);
+  });
+
+  it('migrates legacy localStorage preferences transparently to TickPane key', () => {
+    const store = new Map<string, string>();
+    store.set(
+      LEGACY_STORAGE_KEY,
+      JSON.stringify({ theme: 'light', activeSymbol: 'BINANCE:ETHUSDT', sidePanelWidth: 360 }),
+    );
+    const fakeWindow = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, v); },
+        removeItem: (k: string) => { store.delete(k); },
+      },
+    };
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = fakeWindow;
+    try {
+      const loaded = loadPreferences();
+      assert.equal(loaded.theme, 'light');
+      assert.equal(loaded.activeSymbol, 'BINANCE:ETHUSDT');
+      assert.equal(loaded.sidePanelWidth, 360);
+      assert.ok(store.has(STORAGE_KEY));
+      assert.equal(store.has(LEGACY_STORAGE_KEY), false);
+    } finally {
+      if (prevWindow === undefined) delete (globalThis as { window?: unknown }).window;
+      else (globalThis as { window?: unknown }).window = prevWindow;
+    }
   });
 });

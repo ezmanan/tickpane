@@ -14,7 +14,8 @@ import type {
   UserPreferences,
 } from '../types/market';
 
-export const STORAGE_KEY = 'apexterm_preferences_v1';
+export const STORAGE_KEY = 'tickpane_preferences_v1';
+export const LEGACY_STORAGE_KEY = 'apexterm_preferences_v1';
 export const PREFS_VERSION = 1;
 
 const VALID_INTERVALS = new Set<string>(TIMEFRAMES.map((t) => t.value));
@@ -224,8 +225,14 @@ export function loadPreferences(): UserPreferences {
   const defaults = getDefaultPreferences();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaults;
-    return sanitizePreferences(JSON.parse(raw));
+    if (raw) return sanitizePreferences(JSON.parse(raw));
+    // Seamless one-time migration from legacy ApexTerm localStorage key
+    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!legacy) return defaults;
+    const migrated = sanitizePreferences(JSON.parse(legacy));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    return migrated;
   } catch {
     return defaults;
   }
@@ -242,6 +249,7 @@ export function savePreferences(prefs: UserPreferences): void {
 export function clearPreferences(): void {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     // Ignore
   }

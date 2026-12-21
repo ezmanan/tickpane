@@ -359,10 +359,10 @@ code {
   border: 2px solid var(--border-strong);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: apex-spin 0.7s linear infinite;
+  animation: tickpane-spin 0.7s linear infinite;
 }
 
-@keyframes apex-spin {
+@keyframes tickpane-spin {
   to {
     transform: rotate(360deg);
   }
@@ -374,10 +374,10 @@ code {
   border-radius: 2px;
   background: linear-gradient(90deg, var(--bg-elevated) 25%, var(--bg-hover) 50%, var(--bg-elevated) 75%);
   background-size: 200% 100%;
-  animation: apex-shimmer 1.4s ease infinite;
+  animation: tickpane-shimmer 1.4s ease infinite;
 }
 
-@keyframes apex-shimmer {
+@keyframes tickpane-shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }

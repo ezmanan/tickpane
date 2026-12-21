@@ -1,6 +1,6 @@
-# Contributing to ApexTerm
+# Contributing to TickPane
 
-Thank you for helping improve **ApexTerm** ([https://charts.mymn.me](https://charts.mymn.me))!
+Thank you for helping improve **TickPane** ([https://charts.mymn.me](https://charts.mymn.me))!
 
 ## Local Development Setup
 

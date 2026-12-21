@@ -279,7 +279,7 @@ const InfoTab: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol }) => 
       </div>
 
       <div className="info-card">
-        <div className="info-card-title">About ApexTerm</div>
+        <div className="info-card-title">About TickPane</div>
         <div className="kv-row">
           <span>Made by</span>
           <a href="https://github.com/ezmanan" target="_blank" rel="noopener noreferrer" className="credit-link">
@@ -288,8 +288,8 @@ const InfoTab: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol }) => 
         </div>
         <div className="kv-row">
           <span>Repository</span>
-          <a href="https://github.com/ezmanan/apexterm" target="_blank" rel="noopener noreferrer" className="credit-link">
-            ezmanan/apexterm
+          <a href="https://github.com/ezmanan/tickpane" target="_blank" rel="noopener noreferrer" className="credit-link">
+            ezmanan/tickpane
           </a>
         </div>
         <div className="kv-row">

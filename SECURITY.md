@@ -2,7 +2,7 @@
 
 ## Scope
 
-**ApexTerm** ([https://charts.mymn.me](https://charts.mymn.me)) is a **client-only** static frontend charting terminal. It does not authenticate users, store exchange API keys, connect to a database, or execute trades.
+**TickPane** ([https://charts.mymn.me](https://charts.mymn.me)) is a **client-only** static frontend charting terminal. It does not authenticate users, store exchange API keys, connect to a database, or execute trades.
 
 ## Reporting a Vulnerability
 
@@ -30,4 +30,4 @@ If you find a security issue in this repository:
   img-src 'self' data: https://*.tradingview.com;
   connect-src 'self' https://api.binance.com wss://stream.binance.com:9443;
   ```
-- **Adding trading execution:** If you fork ApexTerm to place orders or read private balances, keep all exchange API keys and signing logic inside a separate, hardened backend service with proper authentication, rate limiting, and audit logs.
+- **Adding trading execution:** If you fork TickPane to place orders or read private balances, keep all exchange API keys and signing logic inside a separate, hardened backend service with proper authentication, rate limiting, and audit logs.

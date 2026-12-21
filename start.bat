@@ -1,5 +1,5 @@
 @echo off
-title ApexTerm Launcher
+title TickPane Launcher
 cd /d "%~dp0"
 set PORT=5173
 
@@ -22,13 +22,13 @@ if not exist node_modules (
 
 netstat -ano | findstr /R /C:":%PORT% .*LISTENING" >nul
 if not errorlevel 1 (
-  echo ApexTerm is already running on port %PORT%.
+  echo TickPane is already running on port %PORT%.
   if /i not "%~1"=="nobrowser" start "" http://localhost:%PORT%
   exit /b 0
 )
 
-echo Starting ApexTerm dev server...
-start "ApexTerm Dev Server" /min cmd /c "npm run dev -- --port %PORT% --strictPort"
+echo Starting TickPane dev server...
+start "TickPane Dev Server" /min cmd /c "npm run dev -- --port %PORT% --strictPort"
 
 set /a tries=0
 :wait
@@ -41,12 +41,12 @@ goto wait
 
 :timeout
 echo [ERROR] Server did not start within 40 seconds.
-echo Open the "ApexTerm Dev Server" window in the taskbar to see the error.
+echo Open the "TickPane Dev Server" window in the taskbar to see the error.
 pause
 exit /b 1
 
 :ready
-echo ApexTerm is running at http://localhost:%PORT%
+echo TickPane is running at http://localhost:%PORT%
 if /i not "%~1"=="nobrowser" start "" http://localhost:%PORT%
 echo Run stop.bat to shut it down.
 timeout /t 3 >nul

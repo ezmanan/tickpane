@@ -59,7 +59,7 @@ const TradingViewChartInner: React.FC<TradingViewChartProps> = ({
 
     let cancelled = false;
     const seq = ++globalWidgetSeq;
-    const containerId = `apexterm-tv-widget-${seq}`;
+    const containerId = `tickpane-tv-widget-${seq}`;
 
     // Always clean out any prior widget DOM before creating a fresh container
     host.innerHTML = '';
