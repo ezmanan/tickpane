@@ -20,6 +20,12 @@ import {
   computeVWAP,
 } from '../src/utils/indicators.ts';
 import {
+  computeLiquidationPrice,
+  computeUnrealizedPnl,
+  demoTradeStore,
+  sanitizeDemoAccount,
+} from '../src/store/demoTradeStore.ts';
+import {
   LEGACY_STORAGE_KEY,
   loadPreferences,
   sanitizePreferences,
@@ -245,5 +251,78 @@ describe('storage sanitization', () => {
       if (prevWindow === undefined) delete (globalThis as { window?: unknown }).window;
       else (globalThis as { window?: unknown }).window = prevWindow;
     }
+  });
+});
+
+describe('demo paper trading engine', () => {
+  it('executes market and limit orders, tracks PnL, fees, partial closes, and resets cleanly', () => {
+    demoTradeStore.resetAccount(10_000);
+    assert.equal(demoTradeStore.getSnapshot().cashBalance, 10_000);
+
+    // Reject invalid SL above entry for long
+    const bad = demoTradeStore.executeMarketOrder({
+      tvSymbol: 'BINANCE:BTCUSDT',
+      display: 'BTC/USDT',
+      decimals: 2,
+      side: 'long',
+      notionalUsd: 2000,
+      price: 50_000,
+      leverage: 5,
+      stopLoss: 51_000,
+    });
+    assert.equal(bad.ok, false);
+
+    // Open 5x Long $5,000 notional at $50,000 -> margin $1,000 + fee $2.50
+    const openRes = demoTradeStore.executeMarketOrder({
+      tvSymbol: 'BINANCE:BTCUSDT',
+      display: 'BTC/USDT',
+      decimals: 2,
+      side: 'long',
+      notionalUsd: 5000,
+      price: 50_000,
+      leverage: 5,
+      stopLoss: 48_000,
+      takeProfit: 55_000,
+    });
+    assert.equal(openRes.ok, true);
+    const snap1 = demoTradeStore.getSnapshot();
+    assert.equal(snap1.positions.length, 1);
+    assert.ok(Math.abs(snap1.cashBalance - (10_000 - 1002.5)) < 1e-6);
+
+    const pos = snap1.positions[0];
+    assert.ok(Math.abs(computeUnrealizedPnl(pos, 55_000) - 500) < 1e-6);
+    assert.ok(computeLiquidationPrice(pos) < 50_000);
+
+    // Close 50% at $55,000 -> gross +$250, fee $1.375
+    const halfRec = demoTradeStore.closePosition(pos.id, 55_000, 'manual', 0.5);
+    assert.ok(halfRec !== null);
+    assert.ok(Math.abs(halfRec.pnl - (250 - 0.05 * 55_000 * 0.0005)) < 1e-6);
+    assert.equal(demoTradeStore.getSnapshot().positions.length, 1);
+
+    // Place & cancel limit order refunds reserved margin 100%
+    const balBeforeLimit = demoTradeStore.getSnapshot().cashBalance;
+    const lim = demoTradeStore.placeLimitOrder({
+      tvSymbol: 'BINANCE:ETHUSDT',
+      display: 'ETH/USDT',
+      decimals: 2,
+      side: 'short',
+      notionalUsd: 1000,
+      price: 3000,
+      leverage: 2,
+    });
+    assert.equal(lim.ok, true);
+    const ordId = demoTradeStore.getSnapshot().orders[0].id;
+    assert.ok(demoTradeStore.getSnapshot().cashBalance < balBeforeLimit);
+    demoTradeStore.cancelOrder(ordId);
+    assert.ok(Math.abs(demoTradeStore.getSnapshot().cashBalance - balBeforeLimit) < 1e-6);
+
+    // Sanitization drops corrupted entries
+    const sanitized = sanitizeDemoAccount({
+      startingBalance: -50,
+      cashBalance: Number.NaN,
+      positions: [{ tvSymbol: '<bad>', qty: 1, entryPrice: 100, margin: 50 }],
+    });
+    assert.equal(sanitized.startingBalance, 100_000);
+    assert.equal(sanitized.positions.length, 0);
   });
 });

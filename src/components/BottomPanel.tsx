@@ -5,10 +5,12 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
+import { DemoDeskView } from './DemoDeskView';
 import { deriveSignals, OrderBookView, PortfolioView, SignalsView } from './PanelViews';
 import { TIMEFRAME_MAP } from '../config/chartConfig';
 import { marketDataService } from '../services/marketDataService';
 import { resetSimulatedBlock } from '../services/tvScriptLoader';
+import { demoTradeStore } from '../store/demoTradeStore';
 import { marketStore } from '../store/marketStore';
 import { telemetryStore } from '../store/telemetryStore';
 import type { MarketSymbol, TimeframeValue } from '../types/market';
@@ -29,6 +31,7 @@ interface BottomPanelProps {
   onChangeHeight: (height: number) => void;
   onClose: () => void;
   onRequestWidgetReload: () => void;
+  onSelectRawSymbol: (rawSymbol: string) => void;
 }
 
 const OverviewView: React.FC<{ activeSymbol: MarketSymbol; interval: TimeframeValue }> = ({
@@ -485,8 +488,16 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   onChangeHeight,
   onClose,
   onRequestWidgetReload,
+  onSelectRawSymbol,
 }) => {
-  const [tab, setTab] = useState<'overview' | 'indicators' | 'book' | 'trades' | 'market' | 'signals' | 'portfolio' | 'monitor'>('overview');
+  const [tab, setTab] = useState<'overview' | 'indicators' | 'book' | 'trades' | 'market' | 'signals' | 'demo' | 'portfolio' | 'monitor'>('overview');
+  const demoOpenCount = useSyncExternalStore(
+    demoTradeStore.subscribe,
+    () => {
+      const s = demoTradeStore.getSnapshot();
+      return s.enabled ? s.positions.length + s.orders.length : 0;
+    },
+  );
   const [dragging, setDragging] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const draggingRef = useRef(false);
@@ -618,6 +629,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
             ['trades', 'Recent Trades'],
             ['market', 'Market Stats'],
             ['signals', 'Signals'],
+            ['demo', demoOpenCount > 0 ? `Demo Desk (${demoOpenCount})` : 'Demo Desk'],
             ['portfolio', 'Portfolio'],
             ['monitor', 'Widget Monitor'],
           ] as const).map(([id, label]) => (
@@ -652,6 +664,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         {tab === 'trades' && <TradeTapeView activeSymbol={activeSymbol} />}
         {tab === 'market' && <MarketDataView activeSymbol={activeSymbol} />}
         {tab === 'signals' && <SignalsView activeSymbol={activeSymbol} />}
+        {tab === 'demo' && <DemoDeskView onSelectSymbol={onSelectRawSymbol} />}
         {tab === 'portfolio' && <PortfolioView />}
         {tab === 'monitor' && <WidgetMonitorView onRequestWidgetReload={onRequestWidgetReload} />}
       </div>

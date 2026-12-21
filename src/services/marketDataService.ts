@@ -1,5 +1,6 @@
 import { TIMEFRAME_MAP } from '../config/chartConfig';
 import { APP_ENV } from '../config/env';
+import { demoTradeStore } from '../store/demoTradeStore';
 import { marketStore } from '../store/marketStore';
 import { preferencesStore } from '../store/preferencesStore';
 import { telemetryStore } from '../store/telemetryStore';
@@ -95,6 +96,7 @@ class MarketDataService {
   private abortController: AbortController | null = null;
   private activeCandleKey: string | null = null;
   private unsubPrefs: (() => void) | null = null;
+  private unsubDemo: (() => void) | null = null;
 
   private onlineHandler = () => this.handleOnlineChange(true);
   private offlineHandler = () => this.handleOnlineChange(false);
@@ -121,6 +123,13 @@ class MarketDataService {
     this.unsubPrefs = preferencesStore.subscribe(() => {
       this.handlePrefsChange();
     });
+    this.unsubDemo = demoTradeStore.subscribe(() => {
+      const nextWsKey = this.getWsTickerSymbols().join(',');
+      if (nextWsKey !== this.lastWsSymbolsKey) {
+        this.lastWsSymbolsKey = nextWsKey;
+        this.connectWebSocket();
+      }
+    });
 
     this.restartPollTimer();
     if (!navigator.onLine) {
@@ -143,6 +152,8 @@ class MarketDataService {
 
     this.unsubPrefs?.();
     this.unsubPrefs = null;
+    this.unsubDemo?.();
+    this.unsubDemo = null;
 
     if (this.pollTimer !== null) {
       window.clearInterval(this.pollTimer);
@@ -198,6 +209,11 @@ class MarketDataService {
     };
 
     pushIfValid(prefs.activeSymbol);
+    const demo = demoTradeStore.getSnapshot();
+    if (demo.enabled) {
+      for (const pos of demo.positions) pushIfValid(pos.tvSymbol);
+      for (const ord of demo.orders) pushIfValid(ord.tvSymbol);
+    }
     for (const tvSym of prefs.watchlist) pushIfValid(tvSym);
     for (const alert of prefs.priceAlerts) {
       if (alert.active) pushIfValid(alert.tvSymbol);

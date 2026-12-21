@@ -4,6 +4,16 @@ All notable changes to **TickPane** (formerly ApexTerm, [https://charts.mymn.me]
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-21
+
+### Added
+- **Built-In Demo / Paper Trading Desk (Optional, Toggleable):**
+  - Added a dedicated **Trade** ticket inside the right side panel (`DEMO / PAPER` badge + ON/OFF switch, also toggleable in Settings) and a live `DEMO $100,000` equity pill in the header.
+  - Supports **Market** (live Best Ask / Best Bid fill) and **Limit** orders, **Long / Short** positions, selectable leverage (`1x`–`20x`), `0.05%` paper fee calculation, optional **Take Profit / Stop Loss**, isolated liquidation checks, partial (`50%`) or full closes, and one-click virtual balance resets (`$10k` / `$25k` / `$100k`).
+  - Added a **Demo Desk** bottom tab displaying Open Positions with live Unrealized PnL & ROE%, Pending Limit Orders with cancel/refund, Closed Trade History with Realized PnL & win rate, and `Close All` / `Reset`.
+  - Background `demoTradeService` auto-fills Limit orders and triggers TP/SL/Liquidation against live Binance quotes, pins open-position symbols to focused WebSocket streams, fires clickable execution toasts, and stays **100% isolated from the TradingView iframe**.
+- Added automated unit tests covering demo order validation, leverage margin/fee math, partial closes, limit cancel refunds, and `localStorage` sanitization.
+
 ## [2.1.0] - 2026-12-21
 
 ### Changed

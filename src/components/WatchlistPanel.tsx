@@ -13,10 +13,14 @@ import {
 } from 'lucide-react';
 import { DRAWING_TOOLS_GUIDE } from '../config/chartConfig';
 import { ASSET_CLASS_LABELS } from '../config/symbols';
+import { demoTradeStore } from '../store/demoTradeStore';
 import { marketStore } from '../store/marketStore';
 import { telemetryStore } from '../store/telemetryStore';
 import type { AlertCondition, LevelKind, MarketSymbol, PriceAlert, SavedLevel } from '../types/market';
 import { formatClockTime, formatCompactVolume, formatPercent, formatPrice } from '../utils/format';
+import { DemoTradeTicket } from './DemoTradeTicket';
+
+export type SidePanelTab = 'watchlist' | 'trade' | 'levels' | 'alerts' | 'info';
 
 interface WatchlistPanelProps {
   symbols: MarketSymbol[];
@@ -27,6 +31,7 @@ interface WatchlistPanelProps {
   priceAlerts: PriceAlert[];
   width: number;
   showVolume: boolean;
+  requestedTab?: { tab: SidePanelTab; nonce: number } | null;
   onChangeWidth: (width: number) => void;
   onToggleShowVolume: () => void;
   onSelectSymbol: (symbol: MarketSymbol) => void;
@@ -518,6 +523,7 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
   priceAlerts,
   width,
   showVolume,
+  requestedTab,
   onChangeWidth,
   onToggleShowVolume,
   onSelectSymbol,
@@ -532,7 +538,15 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
   onClearTriggeredAlerts,
   onCloseMobile,
 }) => {
-  const [tab, setTab] = useState<'watchlist' | 'levels' | 'alerts' | 'info'>('watchlist');
+  const [tab, setTab] = useState<SidePanelTab>('watchlist');
+  const demoPosCount = useSyncExternalStore(
+    demoTradeStore.subscribe,
+    () => (demoTradeStore.getSnapshot().enabled ? demoTradeStore.getSnapshot().positions.length : 0),
+  );
+
+  useEffect(() => {
+    if (requestedTab) setTab(requestedTab.tab);
+  }, [requestedTab]);
   const [filterText, setFilterText] = useState('');
   const [showFavOnly, setShowFavOnly] = useState(false);
   const [sortKey, setSortKey] = useState<'default' | 'symbol' | 'change' | 'price'>('default');
@@ -705,6 +719,13 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
         </button>
         <button
           type="button"
+          className={`panel-tab ${tab === 'trade' ? 'active' : ''}`}
+          onClick={() => setTab('trade')}
+        >
+          Trade{demoPosCount > 0 ? ` (${demoPosCount})` : ''}
+        </button>
+        <button
+          type="button"
           className={`panel-tab ${tab === 'levels' ? 'active' : ''}`}
           onClick={() => setTab('levels')}
         >
@@ -821,6 +842,8 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
           </div>
         </div>
       )}
+
+      {tab === 'trade' && <DemoTradeTicket activeSymbol={activeSymbol} />}
 
       {tab === 'levels' && (
         <LevelsTab

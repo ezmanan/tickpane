@@ -14,6 +14,8 @@ import {
   ShieldCheck,
   Sun,
 } from 'lucide-react';
+import { computeUnrealizedPnl, demoTradeStore } from '../store/demoTradeStore';
+import { marketStore } from '../store/marketStore';
 import { telemetryStore } from '../store/telemetryStore';
 import type { MarketSymbol, ThemeMode } from '../types/market';
 
@@ -34,9 +36,40 @@ interface HeaderProps {
   onToggleSidePanel: () => void;
   onToggleBottomPanel: () => void;
   onToggleFullscreen: () => void;
+  onOpenDemoTrade: () => void;
   onOpenSettings: () => void;
   onOpenShortcuts: () => void;
 }
+
+const DemoEquityBadge: React.FC<{ onClick: () => void }> = React.memo(({ onClick }) => {
+  const acct = useSyncExternalStore(demoTradeStore.subscribe, demoTradeStore.getSnapshot);
+  useSyncExternalStore(marketStore.subscribeAllQuotes, marketStore.getQuotesRevision);
+  if (!acct.enabled) return null;
+
+  let uPnl = 0;
+  let margin = 0;
+  for (const p of acct.positions) {
+    const q = marketStore.getQuote(p.tvSymbol);
+    uPnl += computeUnrealizedPnl(p, q?.price ?? p.entryPrice);
+    margin += p.margin;
+  }
+  const reserved = acct.orders.reduce((a, o) => a + o.reservedMargin, 0);
+  const eq = acct.cashBalance + reserved + margin + uPnl;
+
+  return (
+    <button
+      type="button"
+      className="conn-badge demo-hdr-badge hide-md"
+      onClick={onClick}
+      title={`Demo / Paper Trading Equity (${acct.positions.length} open pos). Click to open Trade ticket.`}
+    >
+      <span className="demo-hdr-tag">DEMO</span>
+      <span className="mono">
+        ${eq.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+      </span>
+    </button>
+  );
+});
 
 const ConnectionBadge: React.FC = () => {
   const state = useSyncExternalStore(
@@ -95,6 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSidePanel,
   onToggleBottomPanel,
   onToggleFullscreen,
+  onOpenDemoTrade,
   onOpenSettings,
   onOpenShortcuts,
 }) => {
@@ -156,6 +190,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="header-right">
+        <DemoEquityBadge onClick={onOpenDemoTrade} />
         <ConnectionBadge />
 
         <div className="header-divider hide-sm" />

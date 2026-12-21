@@ -9,9 +9,10 @@ import { SettingsModal } from './components/SettingsModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { StatusBar } from './components/StatusBar';
 import { SymbolSearchModal } from './components/SymbolSearchModal';
-import { WatchlistPanel } from './components/WatchlistPanel';
+import { WatchlistPanel, type SidePanelTab } from './components/WatchlistPanel';
 import { TIMEFRAMES } from './config/chartConfig';
 import { parseCustomSymbol } from './config/symbols';
+import { demoTradeService } from './services/demoTradeService';
 import { marketDataService } from './services/marketDataService';
 import { priceAlertService } from './services/priceAlertService';
 import { preferencesStore } from './store/preferencesStore';
@@ -56,6 +57,7 @@ export const App: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [sideTabRequest, setSideTabRequest] = useState<{ tab: SidePanelTab; nonce: number } | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [reloadReason, setReloadReason] = useState('Initial chart mount');
   const [pendingAction, setPendingAction] = useState<PendingReloadAction | null>(null);
@@ -80,7 +82,9 @@ export const App: React.FC = () => {
   useEffect(() => {
     marketDataService.start();
     priceAlertService.start();
+    demoTradeService.start();
     return () => {
+      demoTradeService.stop();
       priceAlertService.stop();
       marketDataService.stop();
     };
@@ -310,6 +314,16 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const handleOpenDemoTrade = useCallback(() => {
+    if (view !== 'chart') {
+      handleChangeView('chart');
+    }
+    if (!preferencesStore.getSnapshot().sidePanelOpen) {
+      preferencesStore.patch({ sidePanelOpen: true });
+    }
+    setSideTabRequest((prev) => ({ tab: 'trade', nonce: (prev?.nonce ?? 0) + 1 }));
+  }, [view, handleChangeView]);
+
   const handleAddLevel = useCallback(
     (tvSymbol: string, price: number, kind: LevelKind, label: string) => {
       preferencesStore.addSavedLevel(tvSymbol, price, kind, label);
@@ -480,6 +494,7 @@ export const App: React.FC = () => {
         onToggleSidePanel={() => preferencesStore.patch({ sidePanelOpen: !prefs.sidePanelOpen })}
         onToggleBottomPanel={() => preferencesStore.patch({ bottomPanelOpen: !prefs.bottomPanelOpen })}
         onToggleFullscreen={handleToggleFullscreen}
+        onOpenDemoTrade={handleOpenDemoTrade}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
       />
@@ -542,6 +557,7 @@ export const App: React.FC = () => {
                 onChangeHeight={(h) => preferencesStore.patch({ bottomPanelHeight: h })}
                 onClose={() => preferencesStore.patch({ bottomPanelOpen: false })}
                 onRequestWidgetReload={handleRequestManualReload}
+                onSelectRawSymbol={handleSelectRawSymbol}
               />
             )}
           </div>
@@ -570,6 +586,7 @@ export const App: React.FC = () => {
                 priceAlerts={prefs.priceAlerts}
                 width={prefs.sidePanelWidth}
                 showVolume={prefs.watchlistShowVol}
+                requestedTab={sideTabRequest}
                 onChangeWidth={(w) => preferencesStore.patch({ sidePanelWidth: w })}
                 onToggleShowVolume={() => preferencesStore.patch({ watchlistShowVol: !prefs.watchlistShowVol })}
                 onSelectSymbol={handleSelectSymbol}

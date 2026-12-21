@@ -70,6 +70,7 @@ Most TradingView wrapper sites accidentally remount the chart iframe whenever li
 - **Fast Symbol Search (`Ctrl+K` or `/`):** Arrow-key (`↑`/`↓` + `Enter`) navigation, category tabs, **Recent symbols** chips, live Binance prices right in search results, and smart custom ticker parsing (`BINANCE:WIFUSDT`, `NASDAQ:INTC`, `EURUSD`, `XAUUSD`, `DXY`).
 - **Sortable Watchlist & Favorites:** Sort by Symbol, Last Price, or 24h %; filter inline; show favorites only; hover overlay delete button.
 - **Local Price Alerts:** Set `≥` / `≤` price alerts on live Binance crypto pairs with optional notes, in-app clickable toasts, optional Web Audio chime (toggleable in Settings), desktop Web Notifications permission, and one-click re-arm / clear triggered — completely decoupled from the TradingView iframe.
+- **Built-In Demo / Paper Trading (Optional):** Practice simulated Market & Limit Long/Short orders (`1x`–`20x` leverage, TP/SL, `0.05%` fee, live Best Bid/Ask fills, `$10k/$25k/$100k` virtual USDT resets) via the right-panel **Trade** tab and bottom **Demo Desk** tab — clearly labeled `DEMO / PAPER`, stored locally in `localStorage`, and strictly isolated from the TradingView iframe.
 - **Local S/R Levels & Notes:** Save support/resistance/target/note price levels in `localStorage` with live `%` distance from current price.
 - **Backup & Restore:** Export and import all terminal preferences (watchlist, favorites, custom symbols, S/R levels, price alerts, settings) as validated JSON inside **Settings**.
 
@@ -168,17 +169,21 @@ flowchart LR
     ├── services/
     │   ├── tvScriptLoader.ts         # Lazy tv.js singleton loader with timeout/block detection
     │   ├── marketDataService.ts      # Focused WS + chunked REST polling manager
-    │   └── priceAlertService.ts      # Decoupled local alert evaluator, chime & notifications
+    │   ├── priceAlertService.ts      # Decoupled local alert evaluator, chime & notifications
+    │   └── demoTradeService.ts       # Decoupled paper-trading Limit/TP/SL/liq evaluator
     ├── store/
     │   ├── marketStore.ts            # Quotes (throttled rev), klines, depth, batched tape
     │   ├── preferencesStore.ts       # Validated localStorage preferences, levels & alerts
+    │   ├── demoTradeStore.ts         # Validated localStorage virtual demo trading state
     │   └── telemetryStore.ts         # Script state, mount counters, poll/WS diagnostics
     ├── components/
     │   ├── chart/
     │   │   ├── ChartWorkspace.tsx    # Symbol strip, toolbar, presets, share link, fallback host
     │   │   ├── TradingViewChart.tsx  # Memoized, isolated tv.js iframe host
     │   │   └── FallbackKlineChart.tsx# Interactive Canvas chart (Candles/Line/Area, BB, zoom)
-    │   ├── AlertToasts.tsx           # Clickable toast stack for triggered price alerts
+    │   ├── AlertToasts.tsx           # Clickable toast stack for price alerts & demo fills
+    │   ├── DemoTradeTicket.tsx       # Paper trading Market/Limit ticket with TP/SL & leverage
+    │   ├── DemoDeskView.tsx          # Bottom Demo Desk (Positions, Open Orders, Trade History)
     │   ├── Header.tsx                # Compact top nav, connection badge, fullscreen & layout controls
     │   ├── StatusBar.tsx             # Isolated bottom status bar (feed, latency, iframe, UTC clock)
     │   ├── WatchlistPanel.tsx        # Horizontally resizable watchlist, vol toggle, levels, alerts

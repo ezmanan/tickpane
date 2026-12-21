@@ -1,5 +1,6 @@
 import React, { useSyncExternalStore } from 'react';
-import { BellRing, X } from 'lucide-react';
+import { BellRing, TrendingUp, X } from 'lucide-react';
+import { demoTradeService } from '../services/demoTradeService';
 import { priceAlertService } from '../services/priceAlertService';
 import { formatPrice } from '../utils/format';
 
@@ -12,11 +13,43 @@ export const AlertToasts: React.FC<AlertToastsProps> = ({ onOpenSymbol }) => {
     priceAlertService.subscribeToasts,
     priceAlertService.getToasts,
   );
+  const demoEvents = useSyncExternalStore(
+    demoTradeService.subscribeEvents,
+    demoTradeService.getEvents,
+  );
 
-  if (toasts.length === 0) return null;
+  if (toasts.length === 0 && demoEvents.length === 0) return null;
 
   return (
     <div className="alert-toast-stack" role="status" aria-live="polite">
+      {demoEvents.map((ev) => (
+        <div key={ev.id} className={`alert-toast alert-toast-${ev.tone}`}>
+          <TrendingUp
+            size={14}
+            className={`alert-toast-icon ${ev.tone === 'up' ? 'text-up' : ev.tone === 'down' ? 'text-down' : 'text-warn'}`}
+          />
+          <button
+            type="button"
+            className="alert-toast-body"
+            onClick={() => {
+              onOpenSymbol(ev.tvSymbol);
+              demoTradeService.dismissEvent(ev.id);
+            }}
+          >
+            <div className="alert-toast-title">{ev.title}</div>
+            <div className="alert-toast-sub">{ev.detail}</div>
+          </button>
+          <button
+            type="button"
+            className="icon-btn icon-btn-sm"
+            onClick={() => demoTradeService.dismissEvent(ev.id)}
+            aria-label="Dismiss demo notification"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      ))}
+
       {toasts.map((t) => (
         <div key={`${t.id}-${t.triggeredAt}`} className="alert-toast">
           <BellRing size={14} className="text-warn alert-toast-icon" />

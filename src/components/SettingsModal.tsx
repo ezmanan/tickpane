@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Download, RotateCcw, Upload, X } from 'lucide-react';
 import { POLL_INTERVAL_OPTIONS, TIMEZONES } from '../config/chartConfig';
+import { demoTradeStore } from '../store/demoTradeStore';
 import { preferencesStore } from '../store/preferencesStore';
 import type { UserPreferences } from '../types/market';
 
@@ -37,6 +38,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const demoEnabled = useSyncExternalStore(
+    demoTradeStore.subscribe,
+    () => demoTradeStore.getSnapshot().enabled,
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -176,6 +181,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               label="Price Alert Chime"
               checked={prefs.alertSoundEnabled}
               onChange={(v) => onUpdatePrefs({ alertSoundEnabled: v }, false)}
+            />
+          </div>
+
+          <div className="setting-row">
+            <div>
+              <div className="setting-title">Demo / Paper Trading</div>
+              <div className="setting-desc">Practice simulated virtual USDT trades against live Binance quotes</div>
+            </div>
+            <SwitchToggle
+              label="Demo / Paper Trading"
+              checked={demoEnabled}
+              onChange={(v) => demoTradeStore.setEnabled(v)}
             />
           </div>
 
