@@ -162,6 +162,19 @@ export interface SavedLevel {
   createdAt: number;
 }
 
+export type AlertCondition = 'above' | 'below';
+
+export interface PriceAlert {
+  id: string;
+  tvSymbol: string;
+  condition: AlertCondition;
+  targetPrice: number;
+  note: string;
+  active: boolean;
+  triggeredAt: number | null;
+  createdAt: number;
+}
+
 export interface UserPreferences {
   version: number;
   theme: ThemeMode;
@@ -174,6 +187,7 @@ export interface UserPreferences {
   hideSideToolbar: boolean;
   hideTopToolbar: boolean;
   protectDrawings: boolean;
+  alertSoundEnabled: boolean;
   pollIntervalMs: number; // 5000 default; 0 = off
   sidePanelOpen: boolean;
   bottomPanelOpen: boolean;
@@ -183,6 +197,7 @@ export interface UserPreferences {
   recentSymbols: string[]; // last visited tvSymbol list (max 8)
   customSymbols: MarketSymbol[];
   savedLevels: SavedLevel[];
+  priceAlerts: PriceAlert[];
 }
 
 export type TvScriptStatus =

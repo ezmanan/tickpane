@@ -1,8 +1,10 @@
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   ArrowDownUp,
+  Bell,
   Info,
   Plus,
+  RotateCcw,
   Search,
   Star,
   Trash2,
@@ -12,7 +14,7 @@ import { DRAWING_TOOLS_GUIDE } from '../config/chartConfig';
 import { ASSET_CLASS_LABELS } from '../config/symbols';
 import { marketStore } from '../store/marketStore';
 import { telemetryStore } from '../store/telemetryStore';
-import type { LevelKind, MarketSymbol, SavedLevel } from '../types/market';
+import type { AlertCondition, LevelKind, MarketSymbol, PriceAlert, SavedLevel } from '../types/market';
 import { formatClockTime, formatPercent, formatPrice } from '../utils/format';
 
 interface WatchlistPanelProps {
@@ -21,12 +23,17 @@ interface WatchlistPanelProps {
   favorites: string[];
   activeSymbol: MarketSymbol;
   savedLevels: SavedLevel[];
+  priceAlerts: PriceAlert[];
   onSelectSymbol: (symbol: MarketSymbol) => void;
   onToggleFavorite: (tvSymbol: string) => void;
   onRemoveFromWatchlist: (tvSymbol: string) => void;
   onOpenSearch: () => void;
   onAddLevel: (tvSymbol: string, price: number, kind: LevelKind, label: string) => void;
   onRemoveLevel: (id: string) => void;
+  onAddAlert: (tvSymbol: string, condition: AlertCondition, targetPrice: number, note: string) => void;
+  onRearmAlert: (id: string) => void;
+  onRemoveAlert: (id: string) => void;
+  onClearTriggeredAlerts: () => void;
   onCloseMobile?: () => void;
 }
 
@@ -326,21 +333,208 @@ const InfoTab: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol }) => 
   );
 };
 
+const AlertsTab: React.FC<{
+  symbols: MarketSymbol[];
+  activeSymbol: MarketSymbol;
+  priceAlerts: PriceAlert[];
+  onSelectSymbol: (symbol: MarketSymbol) => void;
+  onAddAlert: (tvSymbol: string, condition: AlertCondition, targetPrice: number, note: string) => void;
+  onRearmAlert: (id: string) => void;
+  onRemoveAlert: (id: string) => void;
+  onClearTriggeredAlerts: () => void;
+}> = ({
+  symbols,
+  activeSymbol,
+  priceAlerts,
+  onSelectSymbol,
+  onAddAlert,
+  onRearmAlert,
+  onRemoveAlert,
+  onClearTriggeredAlerts,
+}) => {
+  const quote = useSyncExternalStore(
+    (cb) => marketStore.subscribeQuote(activeSymbol.tvSymbol, cb),
+    () => marketStore.getQuote(activeSymbol.tvSymbol),
+  );
+  // Throttled 1.2s aggregate tick keeps distance % fresh for non-active alerted pairs
+  useSyncExternalStore(marketStore.subscribeAllQuotes, marketStore.getQuotesRevision);
+  const [targetInput, setTargetInput] = useState('');
+  const [condition, setCondition] = useState<AlertCondition>('above');
+  const [note, setNote] = useState('');
+  const [notifState, setNotifState] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
+  );
+
+  const symMap = useMemo(() => new Map(symbols.map((s) => [s.tvSymbol, s])), [symbols]);
+  const hasTriggered = priceAlerts.some((a) => !a.active);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeSymbol.binanceSymbol) return;
+    const num = Number(targetInput);
+    if (!Number.isFinite(num) || num <= 0) return;
+    onAddAlert(activeSymbol.tvSymbol, condition, num, note);
+    setTargetInput('');
+    setNote('');
+  };
+
+  const requestDesktopNotifs = async () => {
+    if (typeof Notification === 'undefined') return;
+    try {
+      const perm = await Notification.requestPermission();
+      setNotifState(perm);
+    } catch {
+      // Ignore permission rejection
+    }
+  };
+
+  return (
+    <div className="levels-tab">
+      <div className="panel-note">
+        <strong>Local Price Alerts</strong>
+        <span>
+          Monitors live Binance quotes locally in your browser tab (saved in <code>localStorage</code>).
+          {notifState === 'default' && (
+            <button type="button" className="inline-link-btn" onClick={() => void requestDesktopNotifs()}>
+              Enable desktop notifications
+            </button>
+          )}
+          {notifState === 'granted' && <span className="text-up"> · Desktop alerts ON</span>}
+        </span>
+      </div>
+
+      {activeSymbol.binanceSymbol ? (
+        <form className="level-form" onSubmit={handleSubmit}>
+          <div className="level-form-row">
+            <select
+              className="select-sm"
+              value={condition}
+              onChange={(e) => setCondition(e.target.value as AlertCondition)}
+              aria-label="Alert condition"
+            >
+              <option value="above">Cross ≥</option>
+              <option value="below">Cross ≤</option>
+            </select>
+            <input
+              type="number"
+              step="any"
+              className="input-sm"
+              placeholder={quote ? formatPrice(quote.price, activeSymbol.decimals).replace(/,/g, '') : 'Target price'}
+              value={targetInput}
+              onChange={(e) => setTargetInput(e.target.value)}
+              required
+            />
+          </div>
+          <div className="level-form-row">
+            <input
+              type="text"
+              className="input-sm"
+              placeholder={`${activeSymbol.display} note (optional)`}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={60}
+            />
+            <button type="submit" className="btn btn-sm btn-primary">
+              <Bell size={12} />
+              <span>Set</span>
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="empty-state">
+          Switch to a Binance crypto pair to create live local price alerts.
+        </div>
+      )}
+
+      {hasTriggered && (
+        <div className="alert-clear-row">
+          <span className="text-muted">Triggered alerts</span>
+          <button type="button" className="btn btn-xs btn-ghost" onClick={onClearTriggeredAlerts}>
+            Clear triggered
+          </button>
+        </div>
+      )}
+
+      <div className="levels-list">
+        {priceAlerts.length === 0 ? (
+          <div className="empty-state">No price alerts configured yet.</div>
+        ) : (
+          priceAlerts.map((a) => {
+            const sym = symMap.get(a.tvSymbol);
+            const liveQ = marketStore.getQuote(a.tvSymbol);
+            const dec = sym?.decimals ?? 2;
+            const distPct = liveQ && liveQ.price > 0 ? ((a.targetPrice - liveQ.price) / liveQ.price) * 100 : null;
+            return (
+              <div key={a.id} className={`level-item ${a.active ? '' : 'alert-item-triggered'}`}>
+                <div className="level-item-top">
+                  <button
+                    type="button"
+                    className="alert-sym-btn mono"
+                    onClick={() => sym && onSelectSymbol(sym)}
+                  >
+                    {sym?.display ?? a.tvSymbol}
+                  </button>
+                  <span className={`level-kind ${a.condition === 'above' ? 'level-kind-support' : 'level-kind-resistance'}`}>
+                    {a.condition === 'above' ? '≥' : '≤'} {formatPrice(a.targetPrice, dec)}
+                  </span>
+                  {a.active && distPct !== null && (
+                    <span className={`level-dist ${distPct >= 0 ? 'text-up' : 'text-down'}`}>
+                      {formatPercent(distPct)}
+                    </span>
+                  )}
+                  {!a.active && (
+                    <button
+                      type="button"
+                      className="wl-remove always-visible"
+                      onClick={() => onRearmAlert(a.id)}
+                      title="Re-arm alert"
+                      aria-label="Re-arm alert"
+                    >
+                      <RotateCcw size={11} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="wl-remove always-visible"
+                    onClick={() => onRemoveAlert(a.id)}
+                    title="Delete alert"
+                    aria-label="Delete alert"
+                  >
+                    <Trash2 size={11} />
+                  </button>
+                </div>
+                <div className="level-label">
+                  {a.active ? (a.note || 'Watching live price') : `Triggered at ${formatClockTime(a.triggeredAt)}${a.note ? ` · ${a.note}` : ''}`}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
+
 export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
   symbols,
   watchlist,
   favorites,
   activeSymbol,
   savedLevels,
+  priceAlerts,
   onSelectSymbol,
   onToggleFavorite,
   onRemoveFromWatchlist,
   onOpenSearch,
   onAddLevel,
   onRemoveLevel,
+  onAddAlert,
+  onRearmAlert,
+  onRemoveAlert,
+  onClearTriggeredAlerts,
   onCloseMobile,
 }) => {
-  const [tab, setTab] = useState<'watchlist' | 'levels' | 'info'>('watchlist');
+  const [tab, setTab] = useState<'watchlist' | 'levels' | 'alerts' | 'info'>('watchlist');
   const [filterText, setFilterText] = useState('');
   const [showFavOnly, setShowFavOnly] = useState(false);
   const [sortKey, setSortKey] = useState<'default' | 'symbol' | 'change' | 'price'>('default');
@@ -397,6 +591,7 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
   }, [symbols, watchlist, favorites, filterText, showFavOnly, sortKey, sortDir, quotesVersion]);
 
   const levelCount = savedLevels.filter((l) => l.tvSymbol === activeSymbol.tvSymbol).length;
+  const activeAlertCount = priceAlerts.filter((a) => a.active).length;
 
   return (
     <aside className="side-panel" aria-label="Watchlist and symbol info">
@@ -406,7 +601,7 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
           className={`panel-tab ${tab === 'watchlist' ? 'active' : ''}`}
           onClick={() => setTab('watchlist')}
         >
-          Watchlist ({watchlist.length})
+          List ({watchlist.length})
         </button>
         <button
           type="button"
@@ -414,6 +609,13 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
           onClick={() => setTab('levels')}
         >
           Levels{levelCount > 0 ? ` (${levelCount})` : ''}
+        </button>
+        <button
+          type="button"
+          className={`panel-tab ${tab === 'alerts' ? 'active' : ''}`}
+          onClick={() => setTab('alerts')}
+        >
+          Alerts{activeAlertCount > 0 ? ` (${activeAlertCount})` : ''}
         </button>
         <button
           type="button"
@@ -513,6 +715,19 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
           savedLevels={savedLevels}
           onAddLevel={onAddLevel}
           onRemoveLevel={onRemoveLevel}
+        />
+      )}
+
+      {tab === 'alerts' && (
+        <AlertsTab
+          symbols={symbols}
+          activeSymbol={activeSymbol}
+          priceAlerts={priceAlerts}
+          onSelectSymbol={onSelectSymbol}
+          onAddAlert={onAddAlert}
+          onRearmAlert={onRearmAlert}
+          onRemoveAlert={onRemoveAlert}
+          onClearTriggeredAlerts={onClearTriggeredAlerts}
         />
       )}
 

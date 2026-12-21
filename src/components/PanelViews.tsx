@@ -160,6 +160,19 @@ function deriveSignals(s: IndicatorSnapshot): Signal[] {
       detail: bull ? 'Trading above VWAP' : 'Trading below VWAP',
     });
   }
+  if (s.stochRsiK !== null) {
+    const bias: Bias = s.stochRsiK >= 80 ? 'bearish' : s.stochRsiK <= 20 ? 'bullish' : 'neutral';
+    out.push({
+      name: 'Stoch RSI %K (14)',
+      bias,
+      detail:
+        s.stochRsiK >= 80
+          ? `${s.stochRsiK.toFixed(1)} · overbought`
+          : s.stochRsiK <= 20
+            ? `${s.stochRsiK.toFixed(1)} · oversold`
+            : `${s.stochRsiK.toFixed(1)} · neutral range`,
+    });
+  }
   return out;
 }
 

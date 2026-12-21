@@ -1,8 +1,10 @@
 import { DEFAULT_SYMBOLS } from '../config/symbols';
 import type {
+  AlertCondition,
   ChartStyleValue,
   LevelKind,
   MarketSymbol,
+  PriceAlert,
   SavedLevel,
   StudyId,
   ThemeMode,
@@ -145,6 +147,47 @@ class PreferencesStore {
 
   removeSavedLevel(id: string) {
     this.patch({ savedLevels: this.state.savedLevels.filter((l) => l.id !== id) });
+  }
+
+  addPriceAlert(tvSymbol: string, condition: AlertCondition, targetPrice: number, note: string) {
+    const alert: PriceAlert = {
+      id: `al-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      tvSymbol,
+      condition,
+      targetPrice,
+      note: note.trim().slice(0, 60),
+      active: true,
+      triggeredAt: null,
+      createdAt: Date.now(),
+    };
+    this.patch({ priceAlerts: [alert, ...this.state.priceAlerts].slice(0, 100) });
+  }
+
+  triggerPriceAlert(id: string, triggeredAt = Date.now()) {
+    let changed = false;
+    const priceAlerts = this.state.priceAlerts.map((a) => {
+      if (a.id === id && a.active) {
+        changed = true;
+        return { ...a, active: false, triggeredAt };
+      }
+      return a;
+    });
+    if (changed) this.patch({ priceAlerts });
+  }
+
+  rearmPriceAlert(id: string) {
+    const priceAlerts = this.state.priceAlerts.map((a) =>
+      a.id === id ? { ...a, active: true, triggeredAt: null } : a,
+    );
+    this.patch({ priceAlerts });
+  }
+
+  removePriceAlert(id: string) {
+    this.patch({ priceAlerts: this.state.priceAlerts.filter((a) => a.id !== id) });
+  }
+
+  clearTriggeredAlerts() {
+    this.patch({ priceAlerts: this.state.priceAlerts.filter((a) => a.active) });
   }
 
   resetAll() {

@@ -56,21 +56,22 @@ Most TradingView wrapper sites accidentally remount the chart iframe whenever li
 - Supports **Candles / Line / Area** modes, **Bollinger Bands (20, 2)** toggle, **SMA 20 & EMA 9** overlays, **scroll-wheel zoom** (40–240 bars), volume histogram, and full **crosshair OHLCV + floating price axis tag**.
 
 ### Real-Time Market Data & Analytics (Binance Crypto Pairs)
-- **Combined WebSocket Stream:** `<pair>@ticker`, `<pair>@aggTrade`, and `<pair>@depth20@1000ms` with exponential backoff reconnection.
-- **Independent REST Polling:** Batched `24hr` tickers and `klines` (default `5s`; configurable to `10s`, `30s`, or `WS only`) with `HTTP 429` / `418` cooldown backoff honoring `Retry-After`.
+- **Focused WebSocket Streaming:** Subscribes `@ticker` only to active, watchlist, and alerted crypto pairs (capped at 30 streams) plus `@aggTrade` and `@depth20@1000ms` for the active pair — keeping bandwidth and CPU low while avoiding unnecessary re-renders.
+- **Chunked & Tab-Aware REST Polling:** Polls all 96+ catalog Binance pairs in chunked batches (`≤50` symbols/req, default `5s`; configurable to `10s`, `30s`, or `WS only`) with automatic pause in hidden browser tabs, instant refresh on focus, custom invalid-ticker isolation (`HTTP 400`), and `HTTP 429` / `418` cooldown backoff honoring `Retry-After`.
 - **Resizable Bottom Analytics Panel** (smooth Pointer Capture drag resize, zero iframe stealing):
-  - **Indicators:** Single-row live readout for **SMA (20/50/200)**, **EMA (9/21/50)**, **RSI (14 Wilder) + Stoch RSI %K**, **MACD (12, 26, 9)**, **Bollinger Bands (20, 2) + ATR (14)**, and **Session VWAP + Volume / SMA20**.
-  - **Signals:** Rule-based bullish/bearish/neutral summary derived from computed indicators *(informational only — not financial advice)*.
+  - **Indicators:** Single-row live readout for **SMA (20/50/200)**, **EMA (9/21/50)**, **RSI (14 Wilder) + Stoch RSI %K**, **MACD (12, 26, 9)** with full precision for micro-cap coins, **Bollinger Bands (20, 2) + ATR (14)**, and **Session VWAP + Volume / SMA20**.
+  - **Signals:** Rule-based bullish/bearish/neutral summary derived from 7 computed indicators including Stoch RSI %K *(informational only — not financial advice)*.
   - **Market Stats:** **24h Range Position bar** (`Low → High`), Open/High/Low, weighted avg price, best bid/ask, spread (and bps), base/quote volume, and 24h trade count.
   - **Order Book:** Live top-12 bids/asks with cumulative depth bars, spread, and bid/ask volume imbalance.
-  - **Recent Trades:** Real-time aggregated trade tape (`@aggTrade`).
+  - **Recent Trades:** Batched (`140ms`) real-time aggregated trade tape (`@aggTrade`) with compact quantity formatting.
   - **Portfolio:** Honest placeholder stating no authenticated exchange account is connected.
 
-### Search, Watchlist & Persistence
+### Search, Watchlist, Alerts & Persistence
 - **Fast Symbol Search (`Ctrl+K` or `/`):** Arrow-key (`↑`/`↓` + `Enter`) navigation, category tabs, **Recent symbols** chips, live Binance prices right in search results, and smart custom ticker parsing (`BINANCE:WIFUSDT`, `NASDAQ:INTC`, `EURUSD`, `XAUUSD`, `DXY`).
 - **Sortable Watchlist & Favorites:** Sort by Symbol, Last Price, or 24h %; filter inline; show favorites only; hover overlay delete button.
+- **Local Price Alerts:** Set `≥` / `≤` price alerts on live Binance crypto pairs with optional notes, in-app clickable toasts, optional Web Audio chime (toggleable in Settings), desktop Web Notifications permission, and one-click re-arm / clear triggered — completely decoupled from the TradingView iframe.
 - **Local S/R Levels & Notes:** Save support/resistance/target/note price levels in `localStorage` with live `%` distance from current price.
-- **Backup & Restore:** Export and import all terminal preferences (watchlist, favorites, custom symbols, S/R levels, settings) as validated JSON inside **Settings**.
+- **Backup & Restore:** Export and import all terminal preferences (watchlist, favorites, custom symbols, S/R levels, price alerts, settings) as validated JSON inside **Settings**.
 
 ---
 
@@ -153,6 +154,9 @@ flowchart LR
 ├── tsconfig.json                     # Strict TypeScript compiler configuration
 ├── .env.example                      # Optional public endpoint override template
 ├── start.bat / stop.bat              # Optional Windows dev-server launchers
+├── tests/
+│   ├── resolve-ts.mjs                # Zero-dependency Node ESM extension resolver
+│   └── core.test.ts                  # Unit tests (indicators, format, symbols, storage)
 └── src/
     ├── main.tsx                      # React root entry point
     ├── App.tsx                       # Layout shell, hash routing (?symbol=&tf=), shortcuts, guards
@@ -163,18 +167,20 @@ flowchart LR
     │   └── symbols.ts                # 148-instrument global catalog & smart symbol parser
     ├── services/
     │   ├── tvScriptLoader.ts         # Lazy tv.js singleton loader with timeout/block detection
-    │   └── marketDataService.ts      # Independent Binance REST polling + WebSocket manager
+    │   ├── marketDataService.ts      # Focused WS + chunked REST polling manager
+    │   └── priceAlertService.ts      # Decoupled local alert evaluator, chime & notifications
     ├── store/
-    │   ├── marketStore.ts            # Quotes, klines, depth, trade tape, indicator snapshots
-    │   ├── preferencesStore.ts       # Validated localStorage preferences & recent symbols
+    │   ├── marketStore.ts            # Quotes (throttled rev), klines, depth, batched tape
+    │   ├── preferencesStore.ts       # Validated localStorage preferences, levels & alerts
     │   └── telemetryStore.ts         # Script state, mount counters, poll/WS diagnostics
     ├── components/
     │   ├── chart/
     │   │   ├── ChartWorkspace.tsx    # Symbol strip, toolbar, presets, share link, fallback host
     │   │   ├── TradingViewChart.tsx  # Memoized, isolated tv.js iframe host
     │   │   └── FallbackKlineChart.tsx# Interactive Canvas chart (Candles/Line/Area, BB, zoom)
+    │   ├── AlertToasts.tsx           # Clickable toast stack for triggered price alerts
     │   ├── Header.tsx                # Top nav, connection badge, layout & shortcut controls
-    │   ├── WatchlistPanel.tsx        # Sortable watchlist, local S/R levels, telemetry info
+    │   ├── WatchlistPanel.tsx        # Sortable watchlist, S/R levels, price alerts & info
     │   ├── BottomPanel.tsx           # Pointer-captured resizable analytics panel
     │   ├── PanelViews.tsx            # Order Book, Signals, and Portfolio views
     │   ├── MarketsOverview.tsx       # Lazy #/markets table with pulse strip & sorting
@@ -221,6 +227,7 @@ Open `http://localhost:5173`. On Windows, you can also double-click `start.bat` 
 | --- | --- |
 | `npm run dev` | Start Vite dev server on port `5173` |
 | `npm run typecheck` | Run strict TypeScript check (`tsc --noEmit`) |
+| `npm test` | Run zero-dependency unit tests (`node --test`, Node `22.15+` / `26+`) |
 | `npm run build` | Type-check and compile production bundle to `dist/` |
 | `npm run preview` | Preview the built `dist/` bundle locally |
 
@@ -285,17 +292,17 @@ Screenshots are not yet checked into the repo. Visit the live deployment at **[h
   - TradingView's free widget exposes no JS API to change symbol, timeframe, theme, chart type, or studies in-place; those explicit actions recreate the iframe. Routine 5-second market updates **never** recreate it.
   - Drawings created inside the TradingView iframe cannot be read or persisted to `localStorage` by host-page JS. Saving drawings across reloads requires TradingView's licensed Charting Library.
   - Changing symbols via the widget's internal search bar does not notify the outer header or Binance feeds; use `Ctrl+K`, `/`, or the Watchlist to keep both synchronized.
-- **Non-crypto quote feeds:** External REST/WS quotes, order book depth, trade tape, client-side indicators, and the fallback canvas chart cover the 96 Binance crypto pairs (plus any custom `BINANCE:*` pair you add). Stocks, forex, indices, and macro instruments stream real data directly inside the TradingView iframe.
-- **Client-only / no automated test suite yet:** Verification currently uses strict `tsc --noEmit`, `vite build`, and manual/browser QA.
+- **Non-crypto quote feeds:** External REST/WS quotes, order book depth, trade tape, client-side indicators, local price alerts, and the fallback canvas chart cover the 96 Binance crypto pairs (plus any custom `BINANCE:*` pair you add). Stocks, forex, indices, and macro instruments stream real data directly inside the TradingView iframe.
+- **Browser-local alerts:** Price alerts run inside the open browser tab and are stored in `localStorage` (not server-side push). Keep the tab open to receive chimes or notifications.
+- **Browser E2E tests:** Core unit tests run via `npm test`, while full chart/iframe workflows are verified via strict `tsc --noEmit`, `vite build`, and live browser QA.
 
 ---
 
 ## Roadmap
 
-- Add automated unit tests (indicator math, symbol parsing, storage sanitization) with Vitest and Playwright E2E checks.
+- Add Playwright E2E regression tests covering iframe stability across 5s polls and resize drags.
 - Add ESLint + Prettier configuration and CI workflow.
 - Add optional multi-chart split layout (2×1 / 2×2 grid).
-- Add browser-based price alerts (`localStorage` + Web Notifications API) for live crypto pairs.
 - Add additional public crypto exchange adapters (Coinbase / Kraken) for multi-venue fallback.
 
 ---

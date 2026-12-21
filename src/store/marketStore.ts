@@ -3,19 +3,27 @@ import type { Candle, IndicatorSnapshot, OrderBookSnapshot, TickerQuote, TradePr
 type Listener = () => void;
 
 const MAX_TRADES = 60;
+const TRADE_FLUSH_MS = 140;
+const ALL_QUOTES_THROTTLE_MS = 1200;
 
 /**
  * External market data store isolated from React's root tree and TradingView widget.
  * Components subscribe only to the specific slice they display via useSyncExternalStore.
+ * High-velocity trade prints and aggregate market-pulse listeners are throttled to keep 60fps UI performance.
  */
 class MarketStore {
   private quotes = new Map<string, TickerQuote>();
   private quoteListeners = new Map<string, Set<Listener>>();
   private allQuoteListeners = new Set<Listener>();
+  private quotesRevision = 0;
+  private lastAllQuotesNotify = 0;
+  private allQuotesTimer: number | null = null;
 
   private trades: TradePrint[] = [];
   private tradeSymbol: string | null = null;
   private tradeListeners = new Set<Listener>();
+  private tradeFlushTimer: number | null = null;
+  private tradesDirty = false;
 
   private candleKey: string | null = null;
   private candleListeners = new Set<Listener>();
@@ -50,8 +58,38 @@ class MarketStore {
 
   getAllQuotes = (): Map<string, TickerQuote> => this.quotes;
 
-  upsertQuotes(incoming: TickerQuote[]) {
+  getQuotesRevision = (): number => this.quotesRevision;
+
+  private notifyAllQuotes(immediate = false) {
+    this.quotesRevision += 1;
+    if (this.allQuoteListeners.size === 0) return;
+
+    if (immediate) {
+      if (this.allQuotesTimer !== null) {
+        window.clearTimeout(this.allQuotesTimer);
+        this.allQuotesTimer = null;
+      }
+      this.lastAllQuotesNotify = performance.now();
+      this.allQuoteListeners.forEach((fn) => fn());
+      return;
+    }
+
+    const elapsed = performance.now() - this.lastAllQuotesNotify;
+    if (elapsed >= ALL_QUOTES_THROTTLE_MS) {
+      this.lastAllQuotesNotify = performance.now();
+      this.allQuoteListeners.forEach((fn) => fn());
+    } else if (this.allQuotesTimer === null) {
+      this.allQuotesTimer = window.setTimeout(() => {
+        this.allQuotesTimer = null;
+        this.lastAllQuotesNotify = performance.now();
+        this.allQuoteListeners.forEach((fn) => fn());
+      }, ALL_QUOTES_THROTTLE_MS - elapsed);
+    }
+  }
+
+  upsertQuotes(incoming: TickerQuote[], opts?: { immediateAggregate?: boolean }) {
     if (incoming.length === 0) return;
+    const prevSize = this.quotes.size;
     const touched = new Set<string>();
     for (const q of incoming) {
       const prev = this.quotes.get(q.tvSymbol);
@@ -61,7 +99,6 @@ class MarketStore {
         else if (q.price < prev.price) tickDir = 'down';
         else tickDir = prev.tickDir;
       }
-      // Preserve bid/ask/weightedAvg/tradeCount if miniTicker didn't supply them
       const merged: TickerQuote = {
         ...q,
         weightedAvgPrice: q.weightedAvgPrice ?? prev?.weightedAvgPrice,
@@ -78,7 +115,8 @@ class MarketStore {
       this.quoteListeners.get(sym)?.forEach((fn) => fn());
     }
     if (touched.size > 0) {
-      this.allQuoteListeners.forEach((fn) => fn());
+      const grew = this.quotes.size > prevSize;
+      this.notifyAllQuotes(Boolean(opts?.immediateAggregate || grew));
     }
   }
 
@@ -94,11 +132,11 @@ class MarketStore {
       this.quoteListeners.get(sym)?.forEach((fn) => fn());
     }
     if (touched.length > 0) {
-      this.allQuoteListeners.forEach((fn) => fn());
+      this.notifyAllQuotes(true);
     }
   }
 
-  // --- Trade Tape ---
+  // --- Trade Tape (batched at ~140ms to prevent 50fps React thrashing on volatile pairs) ---
   subscribeTrades = (listener: Listener): (() => void) => {
     this.tradeListeners.add(listener);
     return () => {
@@ -113,13 +151,28 @@ class MarketStore {
   resetTrades(tvSymbol: string | null) {
     this.tradeSymbol = tvSymbol;
     this.trades = [];
+    this.tradesDirty = false;
+    if (this.tradeFlushTimer !== null) {
+      window.clearTimeout(this.tradeFlushTimer);
+      this.tradeFlushTimer = null;
+    }
     this.tradeListeners.forEach((fn) => fn());
   }
 
   pushTrade(tvSymbol: string, trade: TradePrint) {
     if (this.tradeSymbol !== tvSymbol) return;
     this.trades = [trade, ...this.trades].slice(0, MAX_TRADES);
-    this.tradeListeners.forEach((fn) => fn());
+    this.tradesDirty = true;
+    if (this.tradeListeners.size === 0) return;
+
+    if (this.tradeFlushTimer === null) {
+      this.tradeFlushTimer = window.setTimeout(() => {
+        this.tradeFlushTimer = null;
+        if (!this.tradesDirty) return;
+        this.tradesDirty = false;
+        this.tradeListeners.forEach((fn) => fn());
+      }, TRADE_FLUSH_MS);
+    }
   }
 
   // --- Candles (for indicator calculations & fallback canvas chart) ---

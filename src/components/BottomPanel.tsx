@@ -19,6 +19,7 @@ import {
   formatPercent,
   formatPrice,
   formatQty,
+  formatSignedPrice,
 } from '../utils/format';
 
 interface BottomPanelProps {
@@ -39,9 +40,10 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
   if (!activeSymbol.binanceSymbol) {
     return (
       <div className="bottom-empty">
-        Client-side indicator telemetry (SMA, EMA, RSI, MACD, Bollinger Bands, VWAP) is computed
-        from real Binance klines for crypto pairs. For <strong>{activeSymbol.tvSymbol}</strong>, use
-        the built-in <strong>fx Indicators</strong> button inside the TradingView chart.
+        Client-side indicator telemetry (SMA, EMA, RSI, Stoch RSI, MACD, Bollinger Bands, ATR,
+        VWAP) is computed from real Binance klines for crypto pairs. For{' '}
+        <strong>{activeSymbol.tvSymbol}</strong>, use the built-in <strong>fx Indicators</strong>{' '}
+        button inside the TradingView chart.
       </div>
     );
   }
@@ -122,12 +124,12 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
           </span>
         </div>
         <div className="ind-rows">
-          <div className="ind-row"><span>MACD Line</span><strong>{snap.macd ? snap.macd.line.toFixed(d > 2 ? 4 : 2) : '—'}</strong></div>
-          <div className="ind-row"><span>Signal</span><strong>{snap.macd ? snap.macd.signal.toFixed(d > 2 ? 4 : 2) : '—'}</strong></div>
+          <div className="ind-row"><span>MACD Line</span><strong>{snap.macd ? formatPrice(snap.macd.line, d > 4 ? Math.max(d, 8) : d > 2 ? 4 : 2) : '—'}</strong></div>
+          <div className="ind-row"><span>Signal</span><strong>{snap.macd ? formatPrice(snap.macd.signal, d > 4 ? Math.max(d, 8) : d > 2 ? 4 : 2) : '—'}</strong></div>
           <div className="ind-row">
             <span>Histogram</span>
             <strong className={macdHist >= 0 ? 'text-up' : 'text-down'}>
-              {snap.macd ? (macdHist >= 0 ? '+' : '') + macdHist.toFixed(d > 2 ? 4 : 2) : '—'}
+              {snap.macd ? formatSignedPrice(macdHist, d > 4 ? Math.max(d, 8) : d > 2 ? 4 : 2) : '—'}
             </strong>
           </div>
         </div>
@@ -324,8 +326,9 @@ const WidgetMonitorView: React.FC<{ onRequestWidgetReload: () => void }> = ({
       <div className="monitor-card monitor-actions-card">
         <div className="ind-head"><span>Diagnostics &amp; Recovery Tests</span></div>
         <p className="monitor-note">
-          Routine 5-second dashboard polls update quotes and indicators without ever recreating the
-          TradingView iframe.
+          Focused WebSocket streams power the active pair, watchlist, and alerts while chunked
+          5-second REST polls keep the full catalog fresh (paused automatically in hidden tabs) —
+          never recreating the TradingView iframe.
         </p>
         <div className="monitor-btns">
           <button

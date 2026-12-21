@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AlertToasts } from './components/AlertToasts';
 import { BottomPanel } from './components/BottomPanel';
 import { ConfirmReloadModal } from './components/ConfirmReloadModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -11,8 +12,10 @@ import { WatchlistPanel } from './components/WatchlistPanel';
 import { TIMEFRAMES } from './config/chartConfig';
 import { parseCustomSymbol } from './config/symbols';
 import { marketDataService } from './services/marketDataService';
+import { priceAlertService } from './services/priceAlertService';
 import { preferencesStore } from './store/preferencesStore';
 import type {
+  AlertCondition,
   ChartStyleValue,
   LevelKind,
   MarketSymbol,
@@ -75,7 +78,9 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     marketDataService.start();
+    priceAlertService.start();
     return () => {
+      priceAlertService.stop();
       marketDataService.stop();
     };
   }, []);
@@ -174,6 +179,23 @@ export const App: React.FC = () => {
       });
     },
     [prefs.activeSymbol, view, runProtected, handleChangeView],
+  );
+
+  const handleSelectRawSymbol = useCallback(
+    (rawSymbol: string) => {
+      const cleaned = rawSymbol.trim().toUpperCase();
+      if (!cleaned) return;
+      const existing = allSymbols.find(
+        (s) => s.binanceSymbol === cleaned || s.tvSymbol === cleaned || s.display.replace('/', '') === cleaned,
+      );
+      if (existing) {
+        handleSelectSymbol(existing);
+        return;
+      }
+      const parsed = parseCustomSymbol(cleaned === 'XAUUSD' ? 'TVC:GOLD' : cleaned);
+      if (parsed) handleSelectSymbol(parsed);
+    },
+    [allSymbols, handleSelectSymbol],
   );
 
   const handleRequestInterval = useCallback(
@@ -288,6 +310,27 @@ export const App: React.FC = () => {
 
   const handleRemoveLevel = useCallback((id: string) => {
     preferencesStore.removeSavedLevel(id);
+  }, []);
+
+  const handleAddAlert = useCallback(
+    (tvSymbol: string, condition: AlertCondition, targetPrice: number, note: string) => {
+      preferencesStore.addPriceAlert(tvSymbol, condition, targetPrice, note);
+      priceAlertService.evaluate();
+    },
+    [],
+  );
+
+  const handleRearmAlert = useCallback((id: string) => {
+    preferencesStore.rearmPriceAlert(id);
+  }, []);
+
+  const handleRemoveAlert = useCallback((id: string) => {
+    preferencesStore.removePriceAlert(id);
+    priceAlertService.dismissToast(id);
+  }, []);
+
+  const handleClearTriggeredAlerts = useCallback(() => {
+    preferencesStore.clearTriggeredAlerts();
   }, []);
 
   const handleToggleFavorite = useCallback((tvSymbol: string) => {
@@ -506,12 +549,17 @@ export const App: React.FC = () => {
                 favorites={prefs.favorites}
                 activeSymbol={activeSymbol}
                 savedLevels={prefs.savedLevels}
+                priceAlerts={prefs.priceAlerts}
                 onSelectSymbol={handleSelectSymbol}
                 onToggleFavorite={handleToggleFavorite}
                 onRemoveFromWatchlist={handleRemoveFromWatchlist}
                 onOpenSearch={() => setSearchOpen(true)}
                 onAddLevel={handleAddLevel}
                 onRemoveLevel={handleRemoveLevel}
+                onAddAlert={handleAddAlert}
+                onRearmAlert={handleRearmAlert}
+                onRemoveAlert={handleRemoveAlert}
+                onClearTriggeredAlerts={handleClearTriggeredAlerts}
                 onCloseMobile={() => preferencesStore.patch({ sidePanelOpen: false })}
               />
             </>
@@ -547,6 +595,8 @@ export const App: React.FC = () => {
         onCancel={handleCancelPending}
         onConfirm={handleConfirmPending}
       />
+
+      <AlertToasts onOpenSymbol={handleSelectRawSymbol} />
 
       <footer className="terminal-footer">
         <span className="footer-left">

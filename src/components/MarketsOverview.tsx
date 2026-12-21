@@ -91,9 +91,9 @@ const CryptoPulseStrip: React.FC<{ symbols: MarketSymbol[]; onOpen: (s: MarketSy
   symbols,
   onOpen,
 }) => {
-  const quoteCount = useSyncExternalStore(
+  const quotesRevision = useSyncExternalStore(
     marketStore.subscribeAllQuotes,
-    () => marketStore.getAllQuotes().size,
+    marketStore.getQuotesRevision,
   );
 
   const pulse = useMemo(() => {
@@ -113,7 +113,7 @@ const CryptoPulseStrip: React.FC<{ symbols: MarketSymbol[]; onOpen: (s: MarketSy
     const topVol = [...live].sort((a, b) => b.vol - a.vol)[0];
     return { total: live.length, gainers, losers, topGainer, topLoser, topVol };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbols, quoteCount]);
+  }, [symbols, quotesRevision]);
 
   if (!pulse) return null;
 
@@ -172,7 +172,7 @@ export const MarketsOverview: React.FC<MarketsOverviewProps> = ({
   );
   const quotesVersion = useSyncExternalStore(
     marketStore.subscribeAllQuotes,
-    () => marketStore.getAllQuotes().size,
+    marketStore.getQuotesRevision,
   );
 
   const counts = useMemo(() => {

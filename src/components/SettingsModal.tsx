@@ -84,6 +84,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <select
               className="select-sm"
+              aria-label="Chart Timezone"
               value={prefs.timezone}
               onChange={(e) => onUpdatePrefs({ timezone: e.target.value }, true, `timezone ${e.target.value}`)}
             >
@@ -100,6 +101,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <select
               className="select-sm"
+              aria-label="Dashboard REST Poll Interval"
               value={prefs.pollIntervalMs}
               onChange={(e) => onUpdatePrefs({ pollIntervalMs: Number(e.target.value) }, false)}
             >
@@ -116,6 +118,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <input
               type="checkbox"
+              aria-label="Show Drawing Side Toolbar"
               checked={!prefs.hideSideToolbar}
               onChange={(e) => onUpdatePrefs({ hideSideToolbar: !e.target.checked }, true, 'drawing toolbar visibility')}
             />
@@ -128,6 +131,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <input
               type="checkbox"
+              aria-label="Show TradingView Top Toolbar"
               checked={!prefs.hideTopToolbar}
               onChange={(e) => onUpdatePrefs({ hideTopToolbar: !e.target.checked }, true, 'TV top toolbar visibility')}
             />
@@ -140,6 +144,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <input
               type="checkbox"
+              aria-label="Protect Drawings Confirmation"
               checked={prefs.protectDrawings}
               onChange={(e) => onUpdatePrefs({ protectDrawings: e.target.checked }, false)}
             />
@@ -147,8 +152,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           <div className="setting-row">
             <div>
+              <div className="setting-title">Price Alert Chime</div>
+              <div className="setting-desc">Play a subtle audio tone when a local price alert triggers</div>
+            </div>
+            <input
+              type="checkbox"
+              aria-label="Price Alert Chime"
+              checked={prefs.alertSoundEnabled}
+              onChange={(e) => onUpdatePrefs({ alertSoundEnabled: e.target.checked }, false)}
+            />
+          </div>
+
+          <div className="setting-row">
+            <div>
               <div className="setting-title">Backup &amp; Restore</div>
-              <div className="setting-desc">Export or import watchlist, favorites, custom symbols &amp; S/R levels</div>
+              <div className="setting-desc">Export or import watchlist, favorites, custom symbols, S/R levels &amp; alerts</div>
             </div>
             <div className="setting-btn-pair">
               <button type="button" className="btn btn-xs btn-ghost" onClick={handleExport}>

@@ -5,6 +5,7 @@ export function formatPrice(value: number | null | undefined, decimals = 2): str
   if (abs >= 1000) effectiveDecimals = Math.min(decimals, 2);
   else if (abs >= 10) effectiveDecimals = Math.max(2, Math.min(decimals, 3));
   else if (abs >= 1) effectiveDecimals = Math.max(2, Math.min(decimals, 4));
+  else if (abs > 0 && abs < 0.0001) effectiveDecimals = Math.max(decimals, 8);
   else if (abs > 0 && abs < 0.01) effectiveDecimals = Math.max(decimals, 6);
   else if (abs > 0 && abs < 1) effectiveDecimals = Math.max(decimals, 4);
 
@@ -60,7 +61,11 @@ export function formatAge(timestamp: number | null | undefined, now = Date.now()
 
 export function formatQty(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  if (value >= 100) return value.toFixed(2);
-  if (value >= 1) return value.toFixed(4);
+  const abs = Math.abs(value);
+  if (abs >= 1e9) return `${(value / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${(value / 1e6).toFixed(2)}M`;
+  if (abs >= 1e4) return `${(value / 1e3).toFixed(2)}K`;
+  if (abs >= 100) return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (abs >= 1) return value.toFixed(4);
   return value.toFixed(5);
 }

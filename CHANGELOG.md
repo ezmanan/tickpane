@@ -4,6 +4,23 @@ All notable changes to **ApexTerm** ([https://charts.mymn.me](https://charts.mym
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-21
+
+### Added
+- **Local Price Alerts:** Added an `Alerts` tab inside the right side panel to configure `≥` / `≤` alerts on live Binance crypto pairs with optional notes, live `%` distance tracking, clickable toast notifications (`AlertToasts`), optional Web Audio chime (`Settings`), browser desktop Notification permission, and re-arm / clear-triggered controls — fully decoupled from the TradingView iframe.
+- **Automated Unit Test Suite (`npm test`):** Added zero-dependency Node native tests (`tests/core.test.ts` + `tests/resolve-ts.mjs`) covering indicator math (SMA, EMA, Wilder RSI, MACD, Bollinger, VWAP, ATR, Stoch RSI %K), price/volume/quantity formatting, symbol catalog uniqueness & parser validation, and strict `localStorage` sanitization/capping.
+- **Signals Tab upgrade:** Added **Stoch RSI %K (14)** as a 7th directional reading alongside SMA, EMA, RSI, MACD, Bollinger %B, and VWAP.
+
+### Changed
+- **Focused WebSocket + Chunked REST Architecture:** Limited WebSocket `@ticker` subscriptions to active, watchlist, and alerted crypto pairs (≤30 streams) plus active `@aggTrade` & `@depth20@1000ms`, while keeping all 96+ catalog Binance pairs fresh via chunked 5-second REST batches (`≤50`/request).
+- **Tab-Aware Polling & Render Throttling:** Paused 5s REST polling when the browser tab is hidden (instant refresh on return), throttled aggregate quote subscribers (`1.2s`) via `quotesRevision`, and batched `@aggTrade` updates (`140ms`) to eliminate main-thread thrashing during volatility.
+
+### Fixed
+- Fixed **Markets Overview** live Pulse Strip and column sorting freezing after initial load by subscribing to throttled `quotesRevision` instead of `quotes.size`.
+- Fixed micro-cap meme coin (`PEPE`, `SHIB`, `BONK`, `FLOKI`, `NEIRO`) precision truncation in `formatPrice` (≥8 decimals below `0.0001`), `MACD` readouts (preventing `0.0000`), and compact `B`/`M`/`K` formatting in `formatQty`.
+- Fixed invalid custom Binance tickers breaking batched `/ticker/24hr` requests by automatically isolating HTTP `400` custom symbols.
+- Cleared stale order book depth immediately on symbol switch and reset `activeCandleKey` on service stop.
+
 ## [1.2.1] - 2026-12-20
 
 ### Added

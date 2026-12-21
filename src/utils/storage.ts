@@ -1,10 +1,12 @@
 import { CHART_STYLES, STUDIES, TIMEFRAMES, TIMEZONES } from '../config/chartConfig';
 import { DEFAULT_FAVORITES, DEFAULT_WATCHLIST } from '../config/symbols';
 import type {
+  AlertCondition,
   AssetClass,
   ChartStyleValue,
   LevelKind,
   MarketSymbol,
+  PriceAlert,
   SavedLevel,
   StudyId,
   ThemeMode,
@@ -37,6 +39,7 @@ export function getDefaultPreferences(): UserPreferences {
     hideSideToolbar: false,
     hideTopToolbar: false,
     protectDrawings: false,
+    alertSoundEnabled: true,
     pollIntervalMs: 5000,
     sidePanelOpen: true,
     bottomPanelOpen: true,
@@ -46,6 +49,7 @@ export function getDefaultPreferences(): UserPreferences {
     recentSymbols: ['BINANCE:BTCUSDT'],
     customSymbols: [],
     savedLevels: [],
+    priceAlerts: [],
   };
 }
 
@@ -113,6 +117,34 @@ function sanitizeSavedLevels(input: unknown): SavedLevel[] {
   return out;
 }
 
+function sanitizePriceAlerts(input: unknown): PriceAlert[] {
+  if (!Array.isArray(input)) return [];
+  const out: PriceAlert[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') continue;
+    const obj = raw as Record<string, unknown>;
+    const tvSymbol = typeof obj.tvSymbol === 'string' ? obj.tvSymbol.trim().toUpperCase() : '';
+    if (!isSafeTvSymbol(tvSymbol)) continue;
+    const targetPrice = Number(obj.targetPrice);
+    if (!Number.isFinite(targetPrice) || targetPrice <= 0) continue;
+    const condition: AlertCondition = obj.condition === 'below' ? 'below' : 'above';
+    const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 48) : `${Date.now()}-${out.length}`;
+    const note = typeof obj.note === 'string' ? obj.note.trim().slice(0, 60) : '';
+    const active = typeof obj.active === 'boolean' ? obj.active : true;
+    const triggeredAt =
+      typeof obj.triggeredAt === 'number' && Number.isFinite(obj.triggeredAt) && obj.triggeredAt > 0
+        ? obj.triggeredAt
+        : null;
+    const createdAt =
+      typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) && obj.createdAt > 0
+        ? obj.createdAt
+        : Date.now();
+    out.push({ id, tvSymbol, condition, targetPrice, note, active, triggeredAt, createdAt });
+    if (out.length >= 100) break;
+  }
+  return out;
+}
+
 /**
  * Strictly allow-list every persisted/imported field (no object spread of untrusted keys).
  */
@@ -161,6 +193,7 @@ export function sanitizePreferences(raw: unknown): UserPreferences {
     hideSideToolbar: typeof parsed.hideSideToolbar === 'boolean' ? parsed.hideSideToolbar : defaults.hideSideToolbar,
     hideTopToolbar: typeof parsed.hideTopToolbar === 'boolean' ? parsed.hideTopToolbar : defaults.hideTopToolbar,
     protectDrawings: typeof parsed.protectDrawings === 'boolean' ? parsed.protectDrawings : defaults.protectDrawings,
+    alertSoundEnabled: typeof parsed.alertSoundEnabled === 'boolean' ? parsed.alertSoundEnabled : defaults.alertSoundEnabled,
     pollIntervalMs:
       typeof parsed.pollIntervalMs === 'number' && [0, 5000, 10000, 30000].includes(parsed.pollIntervalMs)
         ? parsed.pollIntervalMs
@@ -176,6 +209,7 @@ export function sanitizePreferences(raw: unknown): UserPreferences {
     recentSymbols,
     customSymbols: sanitizeCustomSymbols(parsed.customSymbols),
     savedLevels: sanitizeSavedLevels(parsed.savedLevels),
+    priceAlerts: sanitizePriceAlerts(parsed.priceAlerts),
   };
 }
 
