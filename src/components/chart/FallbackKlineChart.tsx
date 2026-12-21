@@ -17,7 +17,7 @@ type FallbackMode = 'candles' | 'line' | 'area';
 /**
  * Real-data HTML5 Canvas candlestick/line/area fallback rendered from Binance klines
  * whenever s3.tradingview.com/tv.js is blocked, timed out, or offline.
- * Supports scroll-wheel zoom, Bollinger Bands overlay, and crosshair readout.
+ * Supports wheel zoom, drag panning across available history, SMA/EMA/BB overlays, and crosshair OHLCV.
  * Never fabricates candles.
  */
 export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
@@ -29,10 +29,19 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ active: boolean; startX: number; startOffset: number }>({
+    active: false,
+    startX: 0,
+    startOffset: 0,
+  });
+
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [hoverY, setHoverY] = useState<number | null>(null);
   const [barCount, setBarCount] = useState(110);
+  const [panOffset, setPanOffset] = useState(0); // bars shifted back from live right edge
   const [mode, setMode] = useState<FallbackMode>('candles');
+  const [showSMA, setShowSMA] = useState(true);
+  const [showEMA, setShowEMA] = useState(true);
   const [showBB, setShowBB] = useState(false);
   const [size, setSize] = useState({ width: 800, height: 420 });
 
@@ -40,6 +49,11 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
     marketStore.subscribeCandles,
     marketStore.getCandleState,
   );
+
+  // Reset pan when symbol/interval changes
+  useEffect(() => {
+    setPanOffset(0);
+  }, [candleState.key]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -54,7 +68,12 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
     return () => ro.disconnect();
   }, [isCrypto, candleState.candles.length > 0]);
 
-  const visibleCandles = candleState.candles.slice(-barCount);
+  const totalBars = candleState.candles.length;
+  const maxPan = Math.max(0, totalBars - Math.min(totalBars, barCount));
+  const clampedPan = Math.max(0, Math.min(maxPan, panOffset));
+  const endIdx = totalBars - clampedPan;
+  const startIdx = Math.max(0, endIdx - barCount);
+  const visibleCandles = candleState.candles.slice(startIdx, endIdx);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -68,42 +87,42 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const isDark = theme === 'dark';
-    const bg = isDark ? '#090a0d' : '#ffffff';
-    const grid = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.07)';
-    const text = isDark ? '#6b7482' : '#475569';
-    const up = isDark ? '#26a69a' : '#059669';
-    const down = isDark ? '#ef5350' : '#dc2626';
-    const emaCol = '#e6a23c';
-    const smaCol = '#2962ff';
-    const bbCol = isDark ? 'rgba(90,169,230,0.45)' : 'rgba(2,132,199,0.5)';
-    const bbFill = isDark ? 'rgba(90,169,230,0.07)' : 'rgba(2,132,199,0.08)';
-    const crossCol = isDark ? 'rgba(163,172,185,0.42)' : 'rgba(71,85,105,0.45)';
+    const bg = isDark ? '#080B10' : '#FFFFFF';
+    const grid = isDark ? 'rgba(137,148,165,0.08)' : 'rgba(15,23,42,0.07)';
+    const axisBorder = isDark ? '#1A2332' : '#D6DEE9';
+    const text = isDark ? '#566273' : '#64748B';
+    const up = isDark ? '#16C784' : '#059669';
+    const down = isDark ? '#EA3943' : '#DC2626';
+    const emaCol = '#F0B90B';
+    const smaCol = '#2962FF';
+    const bbCol = isDark ? 'rgba(56,189,248,0.48)' : 'rgba(2,132,199,0.5)';
+    const bbFill = isDark ? 'rgba(56,189,248,0.06)' : 'rgba(2,132,199,0.08)';
+    const crossCol = isDark ? 'rgba(137,148,165,0.45)' : 'rgba(71,85,105,0.45)';
 
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, size.width, size.height);
 
     if (visibleCandles.length === 0) return;
 
-    const padTop = 16;
-    const padRight = 82;
+    const padTop = 14;
+    const padRight = 84;
     const padBottom = 26;
     const padLeft = 10;
     const plotW = Math.max(100, size.width - padLeft - padRight);
     const totalPlotH = Math.max(100, size.height - padTop - padBottom);
-    const priceH = totalPlotH * 0.78;
-    const volTop = padTop + totalPlotH * 0.82;
-    const volH = totalPlotH * 0.18;
+    const priceH = totalPlotH * 0.8;
+    const volTop = padTop + totalPlotH * 0.83;
+    const volH = totalPlotH * 0.17;
 
     const fullCloses = candleState.candles.map((c) => c.close);
-    const offset = Math.max(0, candleState.candles.length - visibleCandles.length);
-    const sma20 = computeSMASeries(fullCloses, 20).slice(offset);
-    const ema9 = computeEMASeries(fullCloses, 9).slice(offset);
+    const sma20 = showSMA ? computeSMASeries(fullCloses, 20).slice(startIdx, endIdx) : [];
+    const ema9 = showEMA ? computeEMASeries(fullCloses, 9).slice(startIdx, endIdx) : [];
 
     const bbUpper: (number | null)[] = new Array(visibleCandles.length).fill(null);
     const bbLower: (number | null)[] = new Array(visibleCandles.length).fill(null);
     if (showBB) {
       for (let i = 0; i < visibleCandles.length; i++) {
-        const globalIdx = offset + i;
+        const globalIdx = startIdx + i;
         if (globalIdx < 19) continue;
         const win = fullCloses.slice(globalIdx - 19, globalIdx + 1);
         const mean = win.reduce((a, v) => a + v, 0) / 20;
@@ -136,10 +155,20 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
     const step = plotW / visibleCandles.length;
     const bodyW = Math.max(2, Math.min(12, step * 0.68));
 
-    // Grid lines + price axis
+    // Axis hairlines
+    ctx.strokeStyle = axisBorder;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(padLeft + plotW) + 0.5, 0);
+    ctx.lineTo(Math.round(padLeft + plotW) + 0.5, size.height - padBottom);
+    ctx.moveTo(0, Math.round(size.height - padBottom) + 0.5);
+    ctx.lineTo(size.width, Math.round(size.height - padBottom) + 0.5);
+    ctx.stroke();
+
+    // Horizontal grid lines + price scale
     ctx.strokeStyle = grid;
     ctx.lineWidth = 1;
-    ctx.font = '11px "IBM Plex Mono", monospace';
+    ctx.font = '10.5px "JetBrains Mono", monospace';
     ctx.fillStyle = text;
     ctx.textAlign = 'left';
     const gridSteps = 5;
@@ -150,10 +179,10 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
       ctx.moveTo(padLeft, y);
       ctx.lineTo(padLeft + plotW, y);
       ctx.stroke();
-      ctx.fillText(formatPrice(val, decimals), padLeft + plotW + 6, y + 4);
+      ctx.fillText(formatPrice(val, decimals), padLeft + plotW + 6, y + 3.5);
     }
 
-    // Volume bars
+    // Volume histogram
     if (maxV > 0) {
       for (let i = 0; i < visibleCandles.length; i++) {
         const c = visibleCandles[i];
@@ -161,13 +190,13 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
         const h = (c.volume / maxV) * volH;
         ctx.fillStyle =
           c.close >= c.open
-            ? isDark ? 'rgba(38,166,154,0.28)' : 'rgba(5,150,105,0.28)'
-            : isDark ? 'rgba(239,83,80,0.28)' : 'rgba(220,38,38,0.28)';
+            ? isDark ? 'rgba(22,199,132,0.22)' : 'rgba(5,150,105,0.24)'
+            : isDark ? 'rgba(234,57,67,0.22)' : 'rgba(220,38,38,0.24)';
         ctx.fillRect(x - bodyW / 2, volTop + volH - h, bodyW, h);
       }
     }
 
-    const drawSeries = (series: (number | null)[], color: string, width = 1.4) => {
+    const drawSeries = (series: (number | null)[], color: string, width = 1.3) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.beginPath();
@@ -187,7 +216,7 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
       ctx.stroke();
     };
 
-    // Bollinger Bands shaded region
+    // Bollinger Bands shaded channel
     if (showBB) {
       ctx.beginPath();
       let started = false;
@@ -244,7 +273,7 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
       const closes = visibleCandles.map((c) => c.close);
       if (mode === 'area') {
         const grad = ctx.createLinearGradient(0, padTop, 0, padTop + priceH);
-        grad.addColorStop(0, isDark ? 'rgba(41,98,255,0.28)' : 'rgba(29,78,216,0.22)');
+        grad.addColorStop(0, isDark ? 'rgba(41,98,255,0.24)' : 'rgba(29,78,216,0.2)');
         grad.addColorStop(1, 'rgba(41,98,255,0)');
         ctx.beginPath();
         visibleCandles.forEach((c, i) => {
@@ -259,16 +288,16 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
         ctx.fillStyle = grad;
         ctx.fill();
       }
-      drawSeries(closes, '#2962ff', 1.8);
+      drawSeries(closes, '#2962FF', 1.7);
     }
 
-    drawSeries(sma20, smaCol, 1.3);
-    drawSeries(ema9, emaCol, 1.3);
+    if (showSMA) drawSeries(sma20, smaCol, 1.25);
+    if (showEMA) drawSeries(ema9, emaCol, 1.25);
 
-    // Last price dashed line + label
+    // Last price dashed line + right-axis tag
     const last = visibleCandles[visibleCandles.length - 1];
     const lastY = Math.round(yForPrice(last.close)) + 0.5;
-    ctx.setLineDash([4, 4]);
+    ctx.setLineDash([3, 3]);
     ctx.strokeStyle = last.close >= last.open ? up : down;
     ctx.beginPath();
     ctx.moveTo(padLeft, lastY);
@@ -277,9 +306,9 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
     ctx.setLineDash([]);
 
     ctx.fillStyle = last.close >= last.open ? up : down;
-    ctx.fillRect(padLeft + plotW, lastY - 9, padRight - 4, 18);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(formatPrice(last.close, decimals), padLeft + plotW + 5, lastY + 4);
+    ctx.fillRect(padLeft + plotW + 1, lastY - 9, padRight - 4, 18);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(formatPrice(last.close, decimals), padLeft + plotW + 6, lastY + 3.5);
 
     // Time axis labels
     ctx.fillStyle = text;
@@ -308,23 +337,49 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
         ctx.lineTo(padLeft + plotW, hy);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = isDark ? '#2a303a' : '#334155';
-        ctx.fillRect(padLeft + plotW, hy - 9, padRight - 4, 18);
-        ctx.fillStyle = '#f1f3f6';
+        ctx.fillStyle = isDark ? '#1E2B3D' : '#334155';
+        ctx.fillRect(padLeft + plotW + 1, hy - 9, padRight - 4, 18);
+        ctx.fillStyle = '#E6EAF0';
         ctx.textAlign = 'left';
-        ctx.fillText(formatPrice(priceForY(hoverY), decimals), padLeft + plotW + 5, hy + 4);
+        ctx.fillText(formatPrice(priceForY(hoverY), decimals), padLeft + plotW + 6, hy + 3.5);
       } else {
         ctx.setLineDash([]);
       }
     }
-  }, [visibleCandles, candleState.candles, size, theme, decimals, hoverIdx, hoverY, mode, showBB]);
+  }, [
+    visibleCandles,
+    candleState.candles,
+    startIdx,
+    endIdx,
+    size,
+    theme,
+    decimals,
+    hoverIdx,
+    hoverY,
+    mode,
+    showSMA,
+    showEMA,
+    showBB,
+  ]);
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0 || visibleCandles.length === 0) return;
+    dragRef.current = { active: true, startX: e.clientX, startOffset: clampedPan };
+  };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (visibleCandles.length === 0) return;
+    const plotW = Math.max(100, size.width - 94);
+    if (dragRef.current.active) {
+      const dx = e.clientX - dragRef.current.startX;
+      const barPx = plotW / Math.max(1, visibleCandles.length);
+      const deltaBars = Math.round(dx / Math.max(2, barPx));
+      setPanOffset(Math.max(0, Math.min(maxPan, dragRef.current.startOffset + deltaBars)));
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left - 10;
     const y = e.clientY - rect.top;
-    const plotW = Math.max(100, size.width - 92);
     const idx = Math.floor((x / plotW) * visibleCandles.length);
     setHoverY(y);
     if (idx >= 0 && idx < visibleCandles.length) {
@@ -334,9 +389,13 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
     }
   };
 
+  const handleMouseUpOrLeave = () => {
+    dragRef.current.active = false;
+  };
+
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const delta = e.deltaY > 0 ? 15 : -15;
-    setBarCount((n) => Math.max(40, Math.min(240, n + delta)));
+    setBarCount((n) => Math.max(30, Math.min(240, n + delta)));
   };
 
   const inspected =
@@ -369,6 +428,7 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
   if (visibleCandles.length === 0) {
     return (
       <div className="fallback-empty">
+        <div className="spinner" />
         <div className="fallback-empty-title">Loading real Binance klines…</div>
       </div>
     );
@@ -387,8 +447,8 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
               <span>L <b className="text-down">{formatPrice(inspected.low, decimals)}</b></span>
               <span>C <b>{formatPrice(inspected.close, decimals)}</b></span>
               <span>V <b>{formatCompactVolume(inspected.volume)}</b></span>
-              <span className="legend-ma-sma">SMA20</span>
-              <span className="legend-ma-ema">EMA9</span>
+              {showSMA && <span className="legend-ma-sma">SMA20</span>}
+              {showEMA && <span className="legend-ma-ema">EMA9</span>}
               {showBB && <span className="legend-bb">BB(20,2)</span>}
             </>
           )}
@@ -405,6 +465,23 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
               {m}
             </button>
           ))}
+          <span className="fb-sep" />
+          <button
+            type="button"
+            className={`fb-btn ${showSMA ? 'active' : ''}`}
+            onClick={() => setShowSMA((v) => !v)}
+            title="Toggle SMA 20"
+          >
+            SMA
+          </button>
+          <button
+            type="button"
+            className={`fb-btn ${showEMA ? 'active' : ''}`}
+            onClick={() => setShowEMA((v) => !v)}
+            title="Toggle EMA 9"
+          >
+            EMA
+          </button>
           <button
             type="button"
             className={`fb-btn ${showBB ? 'active' : ''}`}
@@ -413,7 +490,17 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
           >
             BB
           </button>
-          <span className="fb-zoom-label mono" title="Scroll wheel to zoom">{barCount}b</span>
+          {clampedPan > 0 && (
+            <button
+              type="button"
+              className="fb-btn active"
+              onClick={() => setPanOffset(0)}
+              title="Jump back to latest live candle"
+            >
+              Live
+            </button>
+          )}
+          <span className="fb-zoom-label mono" title="Scroll to zoom · drag to pan">{barCount}b</span>
         </div>
       </div>
 
@@ -421,8 +508,11 @@ export const FallbackKlineChart: React.FC<FallbackKlineChartProps> = ({
         <canvas
           ref={canvasRef}
           className="fallback-canvas"
+          onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUpOrLeave}
           onMouseLeave={() => {
+            handleMouseUpOrLeave();
             setHoverIdx(null);
             setHoverY(null);
           }}

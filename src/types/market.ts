@@ -1,5 +1,7 @@
 export type AssetClass = 'crypto' | 'stocks' | 'forex' | 'indices' | 'commodities';
 
+export type CryptoSector = 'L1' | 'L2' | 'DeFi' | 'AI' | 'Gaming' | 'Meme' | 'Gold';
+
 export type ThemeMode = 'dark' | 'light';
 
 export type TimeframeValue =
@@ -57,6 +59,8 @@ export interface MarketSymbol {
   exchange: string;
   /** Asset category */
   assetClass: AssetClass;
+  /** Optional crypto sector classification for market scanning */
+  sector?: CryptoSector;
   /** Binance REST/WS symbol if supported (e.g. BTCUSDT) */
   binanceSymbol?: string;
   /** Quote currency (USDT, USD, etc.) */
@@ -190,6 +194,8 @@ export interface UserPreferences {
   alertSoundEnabled: boolean;
   pollIntervalMs: number; // 5000 default; 0 = off
   sidePanelOpen: boolean;
+  sidePanelWidth: number;
+  watchlistShowVol: boolean;
   bottomPanelOpen: boolean;
   bottomPanelHeight: number;
   watchlist: string[]; // ordered array of tvSymbol

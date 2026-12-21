@@ -2,7 +2,9 @@ import React, { useSyncExternalStore } from 'react';
 import {
   Activity,
   Keyboard,
-  LayoutList,
+  LayoutGrid,
+  Maximize2,
+  Minimize2,
   Moon,
   PanelBottom,
   PanelRight,
@@ -24,12 +26,14 @@ interface HeaderProps {
   protectDrawings: boolean;
   sidePanelOpen: boolean;
   bottomPanelOpen: boolean;
+  isFullscreen: boolean;
   onChangeView: (view: WorkspaceView) => void;
   onOpenSearch: () => void;
   onToggleTheme: () => void;
   onToggleProtect: () => void;
   onToggleSidePanel: () => void;
   onToggleBottomPanel: () => void;
+  onToggleFullscreen: () => void;
   onOpenSettings: () => void;
   onOpenShortcuts: () => void;
 }
@@ -53,7 +57,7 @@ const ConnectionBadge: React.FC = () => {
     'live-ws': 'LIVE WS',
     'live-rest': 'REST 5S',
     reconnecting: 'RECONNECTING',
-    'rate-limited': 'RATE LIMITED',
+    'rate-limited': 'RATE LIMIT',
     offline: 'OFFLINE',
     error: 'FEED ERROR',
   };
@@ -71,7 +75,7 @@ const ConnectionBadge: React.FC = () => {
   return (
     <div className={`conn-badge ${clsMap[state]}`} title={`${detail} · Polls: ${pollCount}`}>
       <span className="conn-dot" />
-      <span className="conn-text">{labelMap[state]}</span>
+      <span className="conn-text mono">{labelMap[state]}</span>
     </div>
   );
 };
@@ -83,26 +87,35 @@ export const Header: React.FC<HeaderProps> = ({
   protectDrawings,
   sidePanelOpen,
   bottomPanelOpen,
+  isFullscreen,
   onChangeView,
   onOpenSearch,
   onToggleTheme,
   onToggleProtect,
   onToggleSidePanel,
   onToggleBottomPanel,
+  onToggleFullscreen,
   onOpenSettings,
   onOpenShortcuts,
 }) => {
   return (
     <header className="terminal-header">
       <div className="header-left">
-        <div className="brand" title="ApexTerm Institutional Charting Terminal">
+        <button
+          type="button"
+          className="brand"
+          onClick={() => onChangeView('chart')}
+          title="ApexTerm — Institutional Trading Terminal"
+        >
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="brand-mark">
-            <rect x="2" y="2" width="20" height="20" rx="3" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="1.6" />
-            <path d="M6.5 16L10 11.5L13 13.5L17.5 7.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" />
-            <circle cx="17.5" cy="7.5" r="1.7" fill="currentColor" />
+            <rect x="1.5" y="1.5" width="21" height="21" rx="3" fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M6 16.5L10.5 7.5L13.5 13L15.8 9.2L18.5 16.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" strokeLinejoin="miter" />
+            <line x1="6" y1="18.8" x2="18.5" y2="18.8" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.55" />
           </svg>
-          <span className="brand-name">APEX<span className="brand-sub">TERM</span></span>
-        </div>
+          <span className="brand-name">
+            APEX<span className="brand-sub">TERM</span>
+          </span>
+        </button>
 
         <div className="header-divider" />
 
@@ -111,20 +124,20 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             className={`view-tab ${view === 'chart' ? 'active' : ''}`}
             onClick={() => onChangeView('chart')}
-            title="Chart view"
+            title="Trading Terminal (Alt+M)"
             aria-label="Chart view"
           >
             <Activity size={13} />
-            <span className="view-tab-label">Chart</span>
+            <span className="view-tab-label">Terminal</span>
           </button>
           <button
             type="button"
             className={`view-tab ${view === 'markets' ? 'active' : ''}`}
             onClick={() => onChangeView('markets')}
-            title="Markets overview"
+            title="Markets Overview Scanner (Alt+M)"
             aria-label="Markets overview"
           >
-            <LayoutList size={13} />
+            <LayoutGrid size={13} />
             <span className="view-tab-label">Markets</span>
           </button>
         </nav>
@@ -133,9 +146,9 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           className="symbol-search-trigger"
           onClick={onOpenSearch}
-          title="Search symbols (Ctrl+K)"
+          title="Search 148 instruments or custom tickers (Ctrl+K or /)"
         >
-          <Search size={13} />
+          <Search size={12} className="text-muted" />
           <span className="trigger-sym">{activeSymbol.display}</span>
           <span className="trigger-ex hide-sm">{activeSymbol.exchange}</span>
           <kbd className="trigger-kbd hide-md">Ctrl K</kbd>
@@ -145,6 +158,8 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="header-right">
         <ConnectionBadge />
 
+        <div className="header-divider hide-sm" />
+
         <button
           type="button"
           className={`icon-btn ${protectDrawings ? 'active-accent' : ''}`}
@@ -152,11 +167,12 @@ export const Header: React.FC<HeaderProps> = ({
           title={
             protectDrawings
               ? 'Protect Drawings: ON — warns before reload (Alt+P)'
-              : 'Protect Drawings: OFF — warn before widget reloads (Alt+P)'
+              : 'Protect Drawings: OFF — click to confirm before chart reloads (Alt+P)'
           }
           aria-pressed={protectDrawings}
+          aria-label="Toggle Protect Drawings"
         >
-          {protectDrawings ? <ShieldCheck size={15} /> : <Shield size={15} />}
+          {protectDrawings ? <ShieldCheck size={14} /> : <Shield size={14} />}
         </button>
 
         {view === 'chart' && (
@@ -165,20 +181,32 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               className={`icon-btn ${bottomPanelOpen ? 'active-subtle' : ''}`}
               onClick={onToggleBottomPanel}
-              title="Toggle bottom analytics panel (Alt+B)"
+              title="Toggle analytics workspace (Alt+B)"
+              aria-label="Toggle bottom analytics panel"
             >
-              <PanelBottom size={15} />
+              <PanelBottom size={14} />
             </button>
             <button
               type="button"
               className={`icon-btn ${sidePanelOpen ? 'active-subtle' : ''}`}
               onClick={onToggleSidePanel}
-              title="Toggle right watchlist panel (Alt+W)"
+              title="Toggle watchlist monitor (Alt+W)"
+              aria-label="Toggle right watchlist panel"
             >
-              <PanelRight size={15} />
+              <PanelRight size={14} />
             </button>
           </>
         )}
+
+        <button
+          type="button"
+          className="icon-btn hide-md"
+          onClick={onToggleFullscreen}
+          title={isFullscreen ? 'Exit fullscreen (Alt+F)' : 'Fullscreen terminal (Alt+F)'}
+          aria-label="Toggle fullscreen"
+        >
+          {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        </button>
 
         <button
           type="button"
@@ -187,7 +215,7 @@ export const Header: React.FC<HeaderProps> = ({
           title="Keyboard shortcuts (?)"
           aria-label="Keyboard shortcuts"
         >
-          <Keyboard size={15} />
+          <Keyboard size={14} />
         </button>
 
         <button
@@ -197,17 +225,17 @@ export const Header: React.FC<HeaderProps> = ({
           title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme (Alt+T)`}
           aria-label="Toggle theme"
         >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
         </button>
 
         <button
           type="button"
           className="icon-btn"
           onClick={onOpenSettings}
-          title="Terminal settings"
+          title="Terminal & chart settings"
           aria-label="Settings"
         >
-          <Settings size={15} />
+          <Settings size={14} />
         </button>
       </div>
     </header>

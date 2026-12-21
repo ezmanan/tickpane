@@ -7,12 +7,16 @@ import {
   ChevronDown,
   Maximize2,
   Minimize2,
+  PanelTop,
   PenTool,
   RefreshCw,
+  Search,
+  Settings2,
   Share2,
   ShieldAlert,
   ShieldCheck,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { CHART_STYLES, STUDIES, TIMEFRAMES, TIMEFRAME_MAP } from '../../config/chartConfig';
 import { ASSET_CLASS_LABELS } from '../../config/symbols';
@@ -55,13 +59,16 @@ export interface ChartWorkspaceProps {
   onRequestToggleStudy: (study: StudyId) => void;
   onRequestSetStudies: (studies: StudyId[], label: string) => void;
   onToggleSideToolbar: () => void;
+  onToggleTopToolbar: () => void;
   onRequestManualReload: () => void;
   onToggleFullscreen: () => void;
   onOpenSymbolSearch: () => void;
+  onOpenSettings: () => void;
 }
 
 /**
- * Isolated Symbol Price Strip: ONLY this tiny leaf re-renders on live price ticks.
+ * Isolated Institutional Market Information Strip.
+ * Subscribes ONLY to the active symbol's quote so TradingViewChart never re-renders on live ticks.
  */
 const SymbolPriceStrip: React.FC<{
   symbol: MarketSymbol;
@@ -79,7 +86,7 @@ const SymbolPriceStrip: React.FC<{
     if (prevPriceRef.current !== null && quote.price !== prevPriceRef.current) {
       const dir = quote.price > prevPriceRef.current ? 'up' : 'down';
       setFlash(dir);
-      const t = window.setTimeout(() => setFlash(null), 420);
+      const t = window.setTimeout(() => setFlash(null), 320);
       prevPriceRef.current = quote.price;
       return () => window.clearTimeout(t);
     }
@@ -88,19 +95,24 @@ const SymbolPriceStrip: React.FC<{
 
   const isBinance = Boolean(symbol.binanceSymbol);
   const isPositive = (quote?.changePercent24h ?? 0) >= 0;
+  const hasBbo = Boolean(quote?.bidPrice && quote?.askPrice && quote.bidPrice > 0);
+  const spread = hasBbo && quote ? quote.askPrice! - quote.bidPrice! : null;
+  const spreadBps = spread !== null && quote?.bidPrice ? (spread / quote.bidPrice) * 10000 : null;
 
   return (
-    <div className="symbol-strip">
+    <div className="symbol-strip" role="region" aria-label="Active instrument market strip">
       <button
         type="button"
         className="symbol-strip-id"
         onClick={onOpenSearch}
-        title="Switch trading pair (Ctrl+K)"
+        title="Switch trading instrument (Ctrl+K)"
       >
         <span className="symbol-strip-pair">{symbol.display}</span>
         <span className="symbol-strip-exchange hide-sm">{symbol.exchange}</span>
-        <span className="badge badge-muted hide-sm">{ASSET_CLASS_LABELS[symbol.assetClass]}</span>
+        <span className="badge badge-muted hide-md">{ASSET_CLASS_LABELS[symbol.assetClass]}</span>
       </button>
+
+      <div className="strip-divider" />
 
       {isBinance ? (
         quote ? (
@@ -110,7 +122,7 @@ const SymbolPriceStrip: React.FC<{
             </div>
 
             <div className="strip-stat">
-              <span className="strip-label">24h</span>
+              <span className="strip-label">24h Chg</span>
               <span className={`strip-value ${isPositive ? 'text-up' : 'text-down'}`}>
                 <span className="hide-sm">{formatSignedPrice(quote.change24h, symbol.decimals)} (</span>
                 {formatPercent(quote.changePercent24h)}
@@ -133,12 +145,30 @@ const SymbolPriceStrip: React.FC<{
               <span className="strip-value">{formatCompactVolume(quote.volumeQuote24h)}</span>
             </div>
 
-            <div className="strip-stat hide-lg">
+            {hasBbo && (
+              <>
+                <div className="strip-divider hide-lg" />
+                <div className="strip-stat hide-lg">
+                  <span className="strip-label">Best Bid</span>
+                  <span className="strip-value text-up">{formatPrice(quote.bidPrice, symbol.decimals)}</span>
+                </div>
+                <div className="strip-stat hide-lg">
+                  <span className="strip-label">Best Ask</span>
+                  <span className="strip-value text-down">{formatPrice(quote.askPrice, symbol.decimals)}</span>
+                </div>
+                <div className="strip-stat hide-xl">
+                  <span className="strip-label">Spread</span>
+                  <span className="strip-value text-secondary">
+                    {spread !== null ? `${formatPrice(spread, symbol.decimals)} (${spreadBps?.toFixed(2)} bps)` : '—'}
+                  </span>
+                </div>
+              </>
+            )}
+
+            <div className="strip-stat strip-stat-feed hide-xl">
               <span className="strip-label">Feed</span>
               <span
-                className={`badge ${
-                  quote.freshness === 'live' ? 'badge-live' : 'badge-warn'
-                }`}
+                className={`badge ${quote.freshness === 'live' ? 'badge-live' : 'badge-warn'}`}
                 title={`Last update: ${formatAge(quote.updatedAt)}`}
               >
                 {quote.freshness === 'live'
@@ -151,19 +181,20 @@ const SymbolPriceStrip: React.FC<{
           </div>
         ) : (
           <div className="symbol-strip-metrics">
-            <span className="strip-loading">Awaiting live Binance quote…</span>
+            <span className="skeleton-bar" style={{ width: 84 }} />
+            <span className="strip-loading">Connecting live Binance quote…</span>
           </div>
         )
       ) : (
         <div className="symbol-strip-metrics">
           <span
             className="badge badge-info"
-            title="This client-only terminal streams REST/WS quotes for Binance crypto pairs. Stocks, forex, and commodities update live inside the TradingView chart iframe."
+            title="Live REST/WS feeds cover Binance crypto pairs. Stocks, forex, indices, and commodities stream live directly inside the TradingView chart."
           >
             LIVE IN CHART
           </span>
           <span className="strip-hint">
-            External REST/WS quote feed not bundled for {symbol.exchange} — prices shown inside TradingView widget.
+            {symbol.name} — real-time quote &amp; OHLC streamed directly inside the TradingView widget.
           </span>
         </div>
       )}
@@ -192,7 +223,7 @@ const ChartScriptOverlay: React.FC<{
     return (
       <div className="chart-overlay chart-overlay-loading" aria-live="polite">
         <div className="spinner" />
-        <div className="overlay-title">Loading TradingView Advanced Chart…</div>
+        <div className="overlay-title">Initializing TradingView Chart Engine…</div>
         <div className="overlay-sub">
           Lazy-loading <code>s3.tradingview.com/tv.js</code>
           {telemetry.scriptLoadAttempts > 1 ? ` (attempt #${telemetry.scriptLoadAttempts})` : ''}
@@ -223,7 +254,7 @@ const ChartScriptOverlay: React.FC<{
           </div>
         </div>
         <div className="fallback-banner-actions">
-          {simulateBlocked && (
+          {simulateBlocked ? (
             <button
               type="button"
               className="btn btn-sm btn-primary"
@@ -234,8 +265,7 @@ const ChartScriptOverlay: React.FC<{
             >
               Restore TradingView
             </button>
-          )}
-          {!simulateBlocked && (
+          ) : (
             <button type="button" className="btn btn-sm btn-primary" onClick={onRetry}>
               <RefreshCw size={12} />
               <span>Retry tv.js</span>
@@ -275,15 +305,19 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
   onRequestToggleStudy,
   onRequestSetStudies,
   onToggleSideToolbar,
+  onToggleTopToolbar,
   onRequestManualReload,
   onToggleFullscreen,
   onOpenSymbolSearch,
+  onOpenSettings,
 }) => {
   const [styleOpen, setStyleOpen] = useState(false);
   const [studiesOpen, setStudiesOpen] = useState(false);
+  const [studyQuery, setStudyQuery] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
   const styleMenuRef = useRef<HTMLDivElement | null>(null);
   const studiesMenuRef = useRef<HTMLDivElement | null>(null);
+  const studyInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleCopyShareLink = async () => {
     const url = `${window.location.origin}${window.location.pathname}#/chart?symbol=${encodeURIComponent(activeSymbol.tvSymbol)}&tf=${encodeURIComponent(interval)}`;
@@ -304,6 +338,26 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
 
   // Stable primitive studies key prevents unnecessary TradingViewChart re-renders
   const studiesKey = useMemo(() => [...studies].sort().join(','), [studies]);
+
+  const filteredStudies = useMemo(() => {
+    const q = studyQuery.trim().toLowerCase();
+    if (!q) return STUDIES;
+    return STUDIES.filter(
+      (s) =>
+        s.label.toLowerCase().includes(q) ||
+        s.shortLabel.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q) ||
+        s.description.toLowerCase().includes(q),
+    );
+  }, [studyQuery]);
+
+  useEffect(() => {
+    if (studiesOpen) {
+      setStudyQuery('');
+      const t = window.setTimeout(() => studyInputRef.current?.focus(), 20);
+      return () => window.clearTimeout(t);
+    }
+  }, [studiesOpen]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -356,13 +410,16 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
         <div className="toolbar-dropdown" ref={styleMenuRef}>
           <button
             type="button"
-            className="toolbar-btn"
-            onClick={() => setStyleOpen((v) => !v)}
-            title="Chart type"
+            className={`toolbar-btn ${styleOpen ? 'active-subtle' : ''}`}
+            onClick={() => {
+              setStudiesOpen(false);
+              setStyleOpen((v) => !v);
+            }}
+            title="Chart series style"
           >
             <BarChart2 size={13} />
             <span>{currentStyle.shortLabel}</span>
-            <ChevronDown size={12} />
+            <ChevronDown size={11} className="text-muted" />
           </button>
           {styleOpen && (
             <div className="dropdown-menu">
@@ -385,32 +442,81 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
           )}
         </div>
 
-        {/* Indicators quick preset dropdown */}
+        {/* Indicators management popover */}
         <div className="toolbar-dropdown" ref={studiesMenuRef}>
           <button
             type="button"
-            className="toolbar-btn"
-            onClick={() => setStudiesOpen((v) => !v)}
-            title="Default TradingView indicator studies"
+            className={`toolbar-btn ${studiesOpen ? 'active-subtle' : ''}`}
+            onClick={() => {
+              setStyleOpen(false);
+              setStudiesOpen((v) => !v);
+            }}
+            title="Manage chart indicator studies"
           >
             <Activity size={13} />
             <span>Indicators</span>
             {studies.length > 0 && <span className="pill-count">{studies.length}</span>}
-            <ChevronDown size={12} />
+            <ChevronDown size={11} className="text-muted" />
           </button>
           {studiesOpen && (
-            <div className="dropdown-menu dropdown-menu-wide">
-              <div className="dropdown-header">Initial Widget Studies</div>
-              <div className="dropdown-note">
-                Toggling studies recreates the free <code>tv.js</code> iframe. For zero-reload
-                indicators, use the chart&apos;s built-in <strong>fx Indicators</strong> button.
+            <div className="dropdown-menu dropdown-menu-indicators">
+              <div className="dropdown-header-row">
+                <span className="dropdown-header">Chart Studies</span>
+                {studies.length > 0 && (
+                  <button
+                    type="button"
+                    className="dropdown-clear-btn"
+                    onClick={() => onRequestSetStudies([], 'Clear all studies')}
+                  >
+                    Clear all
+                  </button>
+                )}
               </div>
+
+              <div className="dropdown-search">
+                <Search size={12} className="text-muted" />
+                <input
+                  ref={studyInputRef}
+                  type="text"
+                  value={studyQuery}
+                  onChange={(e) => setStudyQuery(e.target.value)}
+                  placeholder="Search indicators (SMA, EMA, RSI, VWAP…)"
+                  className="dropdown-search-input"
+                />
+                {studyQuery && (
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-sm"
+                    onClick={() => setStudyQuery('')}
+                    aria-label="Clear indicator search"
+                  >
+                    <X size={11} />
+                  </button>
+                )}
+              </div>
+
+              {studies.length > 0 && (
+                <div className="active-studies-strip">
+                  {studies.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="active-study-chip mono"
+                      onClick={() => onRequestToggleStudy(id)}
+                      title={`Remove ${id} study`}
+                    >
+                      <span>{id}</span>
+                      <X size={10} />
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="preset-row">
                 {([
                   ['Trend', ['SMA', 'EMA', 'VOL'] as StudyId[]],
                   ['Momentum', ['RSI', 'MACD', 'VOL'] as StudyId[]],
                   ['Volatility', ['BB', 'VWAP', 'VOL'] as StudyId[]],
-                  ['Clear', [] as StudyId[]],
                 ] as const).map(([label, list]) => (
                   <button
                     key={label}
@@ -425,25 +531,39 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
                   </button>
                 ))}
               </div>
-              {STUDIES.map((s) => {
-                const active = studies.includes(s.id);
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`dropdown-item ${active ? 'selected' : ''}`}
-                    onClick={() => onRequestToggleStudy(s.id)}
-                  >
-                    <div className="dropdown-item-col">
-                      <span>{s.label}</span>
-                      <span className="dropdown-item-sub">{s.shortLabel} · {s.category}</span>
-                    </div>
-                    <span className={`toggle-chip ${active ? 'on' : ''}`}>
-                      {active ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-                );
-              })}
+
+              <div className="dropdown-study-list">
+                {filteredStudies.length === 0 ? (
+                  <div className="dropdown-empty">No matching chart studies.</div>
+                ) : (
+                  filteredStudies.map((s) => {
+                    const active = studies.includes(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`dropdown-item ${active ? 'selected' : ''}`}
+                        onClick={() => onRequestToggleStudy(s.id)}
+                      >
+                        <div className="dropdown-item-col">
+                          <span className="dropdown-item-name">{s.label}</span>
+                          <span className="dropdown-item-sub">
+                            {s.shortLabel} · {s.category}
+                          </span>
+                        </div>
+                        <span className={`toggle-chip ${active ? 'on' : ''}`}>
+                          {active ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="dropdown-note dropdown-note-foot">
+                Toggling presets recreates the free <code>tv.js</code> iframe. For zero-reload
+                indicators, Compare, Undo/Redo, and snapshots, use TradingView&apos;s top toolbar.
+              </div>
             </div>
           )}
         </div>
@@ -455,22 +575,35 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
             className={`protect-indicator ${protectDrawings ? 'on' : ''}`}
             title={
               protectDrawings
-                ? 'Drawing Protection ON — asks before recreating the iframe'
+                ? 'Drawing Protection ON — confirms before recreating the iframe'
                 : 'Routine 5s updates never reload the chart iframe'
             }
           >
             {protectDrawings ? <ShieldCheck size={12} /> : <ShieldAlert size={12} />}
-            <span className="hide-lg">{protectDrawings ? 'Protected' : 'Iframe Stable'}</span>
+            <span className="hide-xl">{protectDrawings ? 'Protected' : 'Iframe Stable'}</span>
           </span>
+
+          <div className="toolbar-divider hide-md" />
 
           <button
             type="button"
             className={`toolbar-btn ${!hideSideToolbar ? 'active-subtle' : ''}`}
             onClick={onToggleSideToolbar}
-            title="Toggle TradingView drawing toolbar (trend lines, fib, rectangle, text, measure)"
+            title="Toggle TradingView drawing toolbar (Cursor, Crosshair, Trend Line, H/V Line, Ray, Fib Retracement, Rectangle, Long/Short Position, Text, Ruler)"
           >
-            <PenTool size={13} />
-            <span className="hide-md">Drawings</span>
+            <PenTool size={12} />
+            <span className="hide-lg">Drawings</span>
+          </button>
+
+          <button
+            type="button"
+            className={`toolbar-btn hide-md ${!hideTopToolbar ? 'active-subtle' : ''}`}
+            onClick={onToggleTopToolbar}
+            title="Toggle TradingView native toolbar (Compare, fx Indicators, Undo/Redo, Snapshot)"
+            aria-label="Toggle TradingView native top toolbar"
+          >
+            <PanelTop size={12} />
+            <span className="hide-xl">TV Tools</span>
           </button>
 
           <button
@@ -480,7 +613,17 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
             title="Copy shareable link to this symbol & timeframe"
             aria-label="Copy shareable link"
           >
-            {linkCopied ? <Check size={13} className="text-up" /> : <Share2 size={13} />}
+            {linkCopied ? <Check size={12} className="text-up" /> : <Share2 size={12} />}
+          </button>
+
+          <button
+            type="button"
+            className="toolbar-btn"
+            onClick={onOpenSettings}
+            title="Chart & terminal settings"
+            aria-label="Chart settings"
+          >
+            <Settings2 size={12} />
           </button>
 
           <button
@@ -488,8 +631,9 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
             className="toolbar-btn"
             onClick={onRequestManualReload}
             title="Manually reload TradingView widget iframe"
+            aria-label="Reload chart widget"
           >
-            <RefreshCw size={13} />
+            <RefreshCw size={12} />
           </button>
 
           <button
@@ -497,8 +641,9 @@ export const ChartWorkspace: React.FC<ChartWorkspaceProps> = ({
             className="toolbar-btn"
             onClick={onToggleFullscreen}
             title={isFullscreen ? 'Exit fullscreen (Alt+F)' : 'Fullscreen chart (Alt+F)'}
+            aria-label="Toggle fullscreen"
           >
-            {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+            {isFullscreen ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
           </button>
         </div>
       </div>

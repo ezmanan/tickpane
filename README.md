@@ -87,7 +87,7 @@ Most TradingView wrapper sites accidentally remount the chart iframe whenever li
 
 > Need something not listed? Press `Ctrl+K` or `/` and enter any valid TradingView symbol (e.g. `COINBASE:BTCUSD`, `NYSE:DIS`, `OANDA:XAUUSD`, `BINANCE:WIFUSDT`).
 
-**Markets Overview** (`#/markets`) adds a live **Crypto Pulse Strip** (breadth up/down, top gainer, top loser, highest 24h volume), category counts, sortable columns, and one-click Watchlist toggle buttons.
+**Markets Overview** (`#/markets`) adds a flat hairline **Pulse Strip** (breadth bar, top gainer, top loser, highest 24h volume, catalog volume), category counts, **crypto sector filters** (`L1`, `L2`, `DeFi`, `AI`, `Gaming`, `Meme`, `Gold`), sortable columns, and one-click Watchlist toggle buttons.
 
 ---
 
@@ -179,9 +179,10 @@ flowchart LR
     │   │   ├── TradingViewChart.tsx  # Memoized, isolated tv.js iframe host
     │   │   └── FallbackKlineChart.tsx# Interactive Canvas chart (Candles/Line/Area, BB, zoom)
     │   ├── AlertToasts.tsx           # Clickable toast stack for triggered price alerts
-    │   ├── Header.tsx                # Top nav, connection badge, layout & shortcut controls
-    │   ├── WatchlistPanel.tsx        # Sortable watchlist, S/R levels, price alerts & info
-    │   ├── BottomPanel.tsx           # Pointer-captured resizable analytics panel
+    │   ├── Header.tsx                # Compact top nav, connection badge, fullscreen & layout controls
+    │   ├── StatusBar.tsx             # Isolated bottom status bar (feed, latency, iframe, UTC clock)
+    │   ├── WatchlistPanel.tsx        # Horizontally resizable watchlist, vol toggle, levels, alerts
+    │   ├── BottomPanel.tsx           # Vertically resizable analytics (Overview, Indicators, etc.)
     │   ├── PanelViews.tsx            # Order Book, Signals, and Portfolio views
     │   ├── MarketsOverview.tsx       # Lazy #/markets table with pulse strip & sorting
     │   ├── SymbolSearchModal.tsx     # Ctrl+K search, recent chips, live quotes, custom input

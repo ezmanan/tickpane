@@ -5,7 +5,7 @@ import {
   RefreshCw,
   RotateCcw,
 } from 'lucide-react';
-import { OrderBookView, PortfolioView, SignalsView } from './PanelViews';
+import { deriveSignals, OrderBookView, PortfolioView, SignalsView } from './PanelViews';
 import { TIMEFRAME_MAP } from '../config/chartConfig';
 import { marketDataService } from '../services/marketDataService';
 import { resetSimulatedBlock } from '../services/tvScriptLoader';
@@ -30,6 +30,115 @@ interface BottomPanelProps {
   onClose: () => void;
   onRequestWidgetReload: () => void;
 }
+
+const OverviewView: React.FC<{ activeSymbol: MarketSymbol; interval: TimeframeValue }> = ({
+  activeSymbol,
+  interval,
+}) => {
+  const quote = useSyncExternalStore(
+    (cb) => marketStore.subscribeQuote(activeSymbol.tvSymbol, cb),
+    () => marketStore.getQuote(activeSymbol.tvSymbol),
+  );
+  const snap = useSyncExternalStore(marketStore.subscribeIndicators, marketStore.getIndicators);
+  const book = useSyncExternalStore(marketStore.subscribeDepth, marketStore.getDepth);
+
+  if (!activeSymbol.binanceSymbol) {
+    return (
+      <div className="bottom-empty">
+        Live market synthesis, order book imbalance, and indicator telemetry cover Binance crypto
+        pairs. For <strong>{activeSymbol.tvSymbol}</strong>, inspect real-time data directly inside
+        the TradingView widget.
+      </div>
+    );
+  }
+
+  if (!quote) {
+    return (
+      <div className="bottom-empty">
+        Awaiting live 24h snapshot for <strong>{activeSymbol.display}</strong>…
+      </div>
+    );
+  }
+
+  const d = activeSymbol.decimals;
+  const range = quote.high24h - quote.low24h;
+  const rangePct = range > 0 ? Math.max(0, Math.min(100, ((quote.price - quote.low24h) / range) * 100)) : 50;
+  const spread =
+    quote.askPrice && quote.bidPrice && quote.bidPrice > 0
+      ? quote.askPrice - quote.bidPrice
+      : null;
+  const spreadBps = spread !== null && quote.bidPrice ? (spread / quote.bidPrice) * 10000 : null;
+
+  const hasInd = snap && snap.symbol === activeSymbol.tvSymbol;
+  const signals = hasInd ? deriveSignals(snap) : [];
+  const bull = signals.filter((x) => x.bias === 'bullish').length;
+  const bear = signals.filter((x) => x.bias === 'bearish').length;
+  const net = signals.length === 0 ? null : bull > bear ? 'bullish' : bear > bull ? 'bearish' : 'neutral';
+
+  let bidPct: number | null = null;
+  if (book && book.tvSymbol === activeSymbol.tvSymbol) {
+    const bQty = book.bids.slice(0, 12).reduce((a, l) => a + l.qty, 0);
+    const aQty = book.asks.slice(0, 12).reduce((a, l) => a + l.qty, 0);
+    if (bQty + aQty > 0) bidPct = (bQty / (bQty + aQty)) * 100;
+  }
+
+  return (
+    <div className="overview-grid">
+      <div className="ov-pane">
+        <div className="ind-head">
+          <span>24h Session Range</span>
+          <span className="ind-meta">{rangePct.toFixed(1)}% pos</span>
+        </div>
+        <div className="range-track ov-range-track">
+          <div className="range-fill" style={{ width: `${rangePct}%` }} />
+          <div className="range-dot" style={{ left: `${rangePct}%` }} />
+        </div>
+        <div className="ind-rows">
+          <div className="ind-row"><span>Open / Last</span><strong>{formatPrice(quote.open24h, d)} / {formatPrice(quote.price, d)}</strong></div>
+          <div className="ind-row"><span>Low / High</span><strong><span className="text-down">{formatPrice(quote.low24h, d)}</span> – <span className="text-up">{formatPrice(quote.high24h, d)}</span></strong></div>
+          <div className="ind-row"><span>Volume ({activeSymbol.quote})</span><strong>{formatCompactVolume(quote.volumeQuote24h)}</strong></div>
+        </div>
+      </div>
+
+      <div className="ov-pane">
+        <div className="ind-head">
+          <span>Top of Book &amp; Flow</span>
+          <span className="ind-meta">{quote.source === 'binance-ws' ? 'LIVE WS' : 'REST'}</span>
+        </div>
+        <div className="ind-rows">
+          <div className="ind-row"><span>Best Bid / Ask</span><strong><span className="text-up">{formatPrice(quote.bidPrice, d)}</span> / <span className="text-down">{formatPrice(quote.askPrice, d)}</span></strong></div>
+          <div className="ind-row"><span>Spread</span><strong>{spread !== null ? `${formatPrice(spread, d)} (${spreadBps?.toFixed(2)} bps)` : '—'}</strong></div>
+          <div className="ind-row"><span>24h Trades</span><strong>{quote.tradeCount24h?.toLocaleString('en-US') ?? '—'}</strong></div>
+        </div>
+        {bidPct !== null && (
+          <div className="ov-imb-wrap">
+            <div className="ob-imbalance-track">
+              <div className="ob-imb-bid" style={{ width: `${bidPct}%` }} />
+              <div className="ob-imb-ask" style={{ width: `${100 - bidPct}%` }} />
+            </div>
+            <div className="ov-imb-labels mono">
+              <span className="text-up">{bidPct.toFixed(1)}% Bid</span>
+              <span className="text-down">{(100 - bidPct).toFixed(1)}% Ask</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="ov-pane">
+        <div className="ind-head">
+          <span>Technicals ({TIMEFRAME_MAP[interval]?.shortLabel})</span>
+          {net && <span className={`sig-pill sig-${net}`}>{net.toUpperCase()}</span>}
+        </div>
+        <div className="ind-rows">
+          <div className="ind-row"><span>RSI (14) / Stoch K</span><strong>{hasInd && snap.rsi14 !== null ? snap.rsi14.toFixed(1) : '—'} / {hasInd && snap.stochRsiK !== null ? snap.stochRsiK.toFixed(1) : '—'}</strong></div>
+          <div className="ind-row"><span>Session VWAP</span><strong>{hasInd ? formatPrice(snap.vwap, d) : '—'}</strong></div>
+          <div className="ind-row"><span>ATR (14) Volatility</span><strong>{hasInd && snap.atr14 !== null ? `${formatPrice(snap.atr14, d)} (${((snap.atr14 / snap.lastClose) * 100).toFixed(2)}%)` : '—'}</strong></div>
+          <div className="ind-row"><span>Signal Tally</span><strong>{signals.length > 0 ? `${bull}B · ${bear}S · ${signals.length - bull - bear}N` : 'Loading…'}</strong></div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: TimeframeValue }> = ({
   activeSymbol,
@@ -58,6 +167,7 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
   }
 
   const d = activeSymbol.decimals;
+  const macdDec = d > 4 ? Math.max(d, 8) : d > 2 ? 4 : 2;
   const rsi = snap.rsi14;
   const rsiZone = rsi === null ? 'neutral' : rsi >= 70 ? 'overbought' : rsi <= 30 ? 'oversold' : 'neutral';
   const macdHist = snap.macd?.histogram ?? 0;
@@ -124,12 +234,12 @@ const IndicatorsView: React.FC<{ activeSymbol: MarketSymbol; interval: Timeframe
           </span>
         </div>
         <div className="ind-rows">
-          <div className="ind-row"><span>MACD Line</span><strong>{snap.macd ? formatPrice(snap.macd.line, d > 4 ? Math.max(d, 8) : d > 2 ? 4 : 2) : '—'}</strong></div>
-          <div className="ind-row"><span>Signal</span><strong>{snap.macd ? formatPrice(snap.macd.signal, d > 4 ? Math.max(d, 8) : d > 2 ? 4 : 2) : '—'}</strong></div>
+          <div className="ind-row"><span>MACD Line</span><strong>{snap.macd ? formatPrice(snap.macd.line, macdDec) : '—'}</strong></div>
+          <div className="ind-row"><span>Signal</span><strong>{snap.macd ? formatPrice(snap.macd.signal, macdDec) : '—'}</strong></div>
           <div className="ind-row">
             <span>Histogram</span>
             <strong className={macdHist >= 0 ? 'text-up' : 'text-down'}>
-              {snap.macd ? formatSignedPrice(macdHist, d > 4 ? Math.max(d, 8) : d > 2 ? 4 : 2) : '—'}
+              {snap.macd ? formatSignedPrice(macdHist, macdDec) : '—'}
             </strong>
           </div>
         </div>
@@ -217,27 +327,27 @@ const MarketDataView: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol
       </div>
 
       <div className="market-data-grid">
-      <div className="md-item"><span>Open 24h</span><strong>{formatPrice(quote.open24h, d)}</strong></div>
-      <div className="md-item"><span>High 24h</span><strong className="text-up">{formatPrice(quote.high24h, d)}</strong></div>
-      <div className="md-item"><span>Low 24h</span><strong className="text-down">{formatPrice(quote.low24h, d)}</strong></div>
-      <div className="md-item"><span>Weighted Avg (24h)</span><strong>{formatPrice(quote.weightedAvgPrice, d)}</strong></div>
-      <div className="md-item"><span>Best Bid</span><strong className="text-up">{formatPrice(quote.bidPrice, d)}</strong></div>
-      <div className="md-item"><span>Best Ask</span><strong className="text-down">{formatPrice(quote.askPrice, d)}</strong></div>
-      <div className="md-item">
-        <span>Spread</span>
-        <strong>
-          {spread !== null ? `${formatPrice(spread, d)} (${spreadBps?.toFixed(2)} bps)` : '—'}
-        </strong>
+        <div className="md-item"><span>Open 24h</span><strong>{formatPrice(quote.open24h, d)}</strong></div>
+        <div className="md-item"><span>High 24h</span><strong className="text-up">{formatPrice(quote.high24h, d)}</strong></div>
+        <div className="md-item"><span>Low 24h</span><strong className="text-down">{formatPrice(quote.low24h, d)}</strong></div>
+        <div className="md-item"><span>Weighted Avg (24h)</span><strong>{formatPrice(quote.weightedAvgPrice, d)}</strong></div>
+        <div className="md-item"><span>Best Bid</span><strong className="text-up">{formatPrice(quote.bidPrice, d)}</strong></div>
+        <div className="md-item"><span>Best Ask</span><strong className="text-down">{formatPrice(quote.askPrice, d)}</strong></div>
+        <div className="md-item">
+          <span>Spread</span>
+          <strong>
+            {spread !== null ? `${formatPrice(spread, d)} (${spreadBps?.toFixed(2)} bps)` : '—'}
+          </strong>
+        </div>
+        <div className="md-item"><span>Base Volume</span><strong>{formatCompactVolume(quote.volumeBase24h)}</strong></div>
+        <div className="md-item"><span>Quote Vol ({activeSymbol.quote})</span><strong>{formatCompactVolume(quote.volumeQuote24h)}</strong></div>
+        <div className="md-item"><span>24h Trades</span><strong>{quote.tradeCount24h?.toLocaleString('en-US') ?? '—'}</strong></div>
+        <div className="md-item"><span>24h Change %</span><strong className={quote.changePercent24h >= 0 ? 'text-up' : 'text-down'}>{formatPercent(quote.changePercent24h)}</strong></div>
+        <div className="md-item">
+          <span>Data Source / Age</span>
+          <strong>{quote.source} · {formatAge(quote.updatedAt)}</strong>
+        </div>
       </div>
-      <div className="md-item"><span>Base Volume</span><strong>{formatCompactVolume(quote.volumeBase24h)}</strong></div>
-      <div className="md-item"><span>Quote Vol ({activeSymbol.quote})</span><strong>{formatCompactVolume(quote.volumeQuote24h)}</strong></div>
-      <div className="md-item"><span>24h Trades</span><strong>{quote.tradeCount24h?.toLocaleString('en-US') ?? '—'}</strong></div>
-      <div className="md-item"><span>24h Change %</span><strong className={quote.changePercent24h >= 0 ? 'text-up' : 'text-down'}>{formatPercent(quote.changePercent24h)}</strong></div>
-      <div className="md-item">
-        <span>Data Source / Age</span>
-        <strong>{quote.source} · {formatAge(quote.updatedAt)}</strong>
-      </div>
-    </div>
     </div>
   );
 };
@@ -279,7 +389,7 @@ const TradeTapeView: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol 
             return (
               <tr key={t.id}>
                 <td className="mono text-muted">{formatClockTime(t.time, true)}</td>
-                <td className={isBuy ? 'text-up' : 'text-down'}>{isBuy ? 'BUY' : 'SELL'}</td>
+                <td className={`tape-side ${isBuy ? 'text-up' : 'text-down'}`}>{isBuy ? 'BUY' : 'SELL'}</td>
                 <td className={`num mono ${isBuy ? 'text-up' : 'text-down'}`}>
                   {formatPrice(t.price, activeSymbol.decimals)}
                 </td>
@@ -376,7 +486,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   onClose,
   onRequestWidgetReload,
 }) => {
-  const [tab, setTab] = useState<'indicators' | 'signals' | 'market' | 'book' | 'trades' | 'portfolio' | 'monitor'>('indicators');
+  const [tab, setTab] = useState<'overview' | 'indicators' | 'book' | 'trades' | 'market' | 'signals' | 'portfolio' | 'monitor'>('overview');
   const [dragging, setDragging] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const draggingRef = useRef(false);
@@ -400,8 +510,6 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
-
-    // Clean up any stale drag session first
     cleanupRef.current?.();
 
     const handle = e.currentTarget;
@@ -412,18 +520,17 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
     const startY = e.clientY;
     const startH = panel.getBoundingClientRect().height || currentHeightRef.current;
     const parentH = panel.parentElement?.clientHeight ?? window.innerHeight;
-    // Reserve room for symbol strip (~42px) + chart toolbar (34px) + chart stage min-height (220px)
-    const maxH = Math.max(120, Math.min(520, Math.floor(parentH - 296)));
+    const maxH = Math.max(120, Math.min(520, Math.floor(parentH - 294)));
     let pendingH = Math.max(120, Math.min(maxH, Math.round(startH)));
 
     draggingRef.current = true;
     setDragging(true);
-    document.documentElement.setAttribute('data-resizing', 'true');
+    document.documentElement.setAttribute('data-resizing', 'y');
 
     try {
       handle.setPointerCapture(pointerId);
     } catch {
-      // Safe fallback if browser declines pointer capture
+      // Safe fallback
     }
 
     const applyHeight = () => {
@@ -466,7 +573,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           handle.releasePointerCapture(pointerId);
         }
       } catch {
-        // Ignore release errors
+        // Ignore
       }
 
       window.removeEventListener('pointermove', onMove);
@@ -492,7 +599,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
       ref={panelRef}
       className={`bottom-panel ${dragging ? 'is-resizing' : ''}`}
       style={{ height: draggingRef.current ? currentHeightRef.current : height }}
-      aria-label="Market analytics panel"
+      aria-label="Market analytics workspace"
     >
       <div
         className={`bottom-resizer ${dragging ? 'dragging' : ''}`}
@@ -500,16 +607,17 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize bottom panel"
-        title="Drag to resize panel"
+        title="Drag to resize analytics panel"
       />
       <div className="bottom-tabs">
         <div className="bottom-tabs-left" role="tablist">
           {([
+            ['overview', 'Overview'],
             ['indicators', 'Indicators'],
-            ['signals', 'Signals'],
-            ['market', 'Market Stats'],
             ['book', 'Order Book'],
             ['trades', 'Recent Trades'],
+            ['market', 'Market Stats'],
+            ['signals', 'Signals'],
             ['portfolio', 'Portfolio'],
             ['monitor', 'Widget Monitor'],
           ] as const).map(([id, label]) => (
@@ -530,19 +638,21 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
           type="button"
           className="icon-btn icon-btn-sm"
           onClick={onClose}
-          title="Collapse bottom panel"
+          title="Collapse bottom panel (Alt+B)"
+          aria-label="Collapse bottom panel"
         >
           <ChevronDown size={14} />
         </button>
       </div>
 
       <div className="bottom-content">
+        {tab === 'overview' && <OverviewView activeSymbol={activeSymbol} interval={interval} />}
         {tab === 'indicators' && <IndicatorsView activeSymbol={activeSymbol} interval={interval} />}
-        {tab === 'signals' && <SignalsView activeSymbol={activeSymbol} />}
-        {tab === 'market' && <MarketDataView activeSymbol={activeSymbol} />}
         {tab === 'book' && <OrderBookView activeSymbol={activeSymbol} />}
-        {tab === 'portfolio' && <PortfolioView />}
         {tab === 'trades' && <TradeTapeView activeSymbol={activeSymbol} />}
+        {tab === 'market' && <MarketDataView activeSymbol={activeSymbol} />}
+        {tab === 'signals' && <SignalsView activeSymbol={activeSymbol} />}
+        {tab === 'portfolio' && <PortfolioView />}
         {tab === 'monitor' && <WidgetMonitorView onRequestWidgetReload={onRequestWidgetReload} />}
       </div>
     </section>

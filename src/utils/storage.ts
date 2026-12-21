@@ -42,8 +42,10 @@ export function getDefaultPreferences(): UserPreferences {
     alertSoundEnabled: true,
     pollIntervalMs: 5000,
     sidePanelOpen: true,
+    sidePanelWidth: 308,
+    watchlistShowVol: false,
     bottomPanelOpen: true,
-    bottomPanelHeight: 220,
+    bottomPanelHeight: 224,
     watchlist: [...DEFAULT_WATCHLIST],
     favorites: [...DEFAULT_FAVORITES],
     recentSymbols: ['BINANCE:BTCUSDT'],
@@ -199,6 +201,11 @@ export function sanitizePreferences(raw: unknown): UserPreferences {
         ? parsed.pollIntervalMs
         : defaults.pollIntervalMs,
     sidePanelOpen: typeof parsed.sidePanelOpen === 'boolean' ? parsed.sidePanelOpen : defaults.sidePanelOpen,
+    sidePanelWidth:
+      typeof parsed.sidePanelWidth === 'number' && Number.isFinite(parsed.sidePanelWidth)
+        ? Math.max(256, Math.min(440, Math.round(parsed.sidePanelWidth)))
+        : defaults.sidePanelWidth,
+    watchlistShowVol: typeof parsed.watchlistShowVol === 'boolean' ? parsed.watchlistShowVol : defaults.watchlistShowVol,
     bottomPanelOpen: typeof parsed.bottomPanelOpen === 'boolean' ? parsed.bottomPanelOpen : defaults.bottomPanelOpen,
     bottomPanelHeight:
       typeof parsed.bottomPanelHeight === 'number' && Number.isFinite(parsed.bottomPanelHeight)

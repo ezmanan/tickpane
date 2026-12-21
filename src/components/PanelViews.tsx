@@ -80,11 +80,21 @@ export const OrderBookView: React.FC<{ activeSymbol: MarketSymbol }> = ({ active
           <b className="mono">{rows.spread !== null ? formatPrice(rows.spread, d) : '—'}</b>
         </span>
         <span>
-          Bid/Ask volume{' '}
-          <b className="mono">{rows.imbalance !== null ? `${rows.imbalance.toFixed(1)}% bid` : '—'}</b>
+          Imbalance{' '}
+          <b className="mono">
+            {rows.imbalance !== null
+              ? `${rows.imbalance.toFixed(1)}% bid / ${(100 - rows.imbalance).toFixed(1)}% ask`
+              : '—'}
+          </b>
         </span>
         <span className="badge badge-live">LIVE WS · TOP 12</span>
       </div>
+      {rows.imbalance !== null && (
+        <div className="ob-imbalance-track" aria-label={`Bid ask imbalance ${rows.imbalance.toFixed(1)}% bids`}>
+          <div className="ob-imb-bid" style={{ width: `${rows.imbalance}%` }} />
+          <div className="ob-imb-ask" style={{ width: `${100 - rows.imbalance}%` }} />
+        </div>
+      )}
       <div className="ob-sides">
         {renderSide('bid', rows.bidRows)}
         {renderSide('ask', rows.askRows)}
@@ -103,7 +113,7 @@ interface Signal {
   detail: string;
 }
 
-function deriveSignals(s: IndicatorSnapshot): Signal[] {
+export const deriveSignals = (s: IndicatorSnapshot): Signal[] => {
   const out: Signal[] = [];
   const px = s.lastClose;
 

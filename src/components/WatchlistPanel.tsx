@@ -1,6 +1,7 @@
-import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowDownUp,
+  BarChart3,
   Bell,
   Info,
   Plus,
@@ -15,7 +16,7 @@ import { ASSET_CLASS_LABELS } from '../config/symbols';
 import { marketStore } from '../store/marketStore';
 import { telemetryStore } from '../store/telemetryStore';
 import type { AlertCondition, LevelKind, MarketSymbol, PriceAlert, SavedLevel } from '../types/market';
-import { formatClockTime, formatPercent, formatPrice } from '../utils/format';
+import { formatClockTime, formatCompactVolume, formatPercent, formatPrice } from '../utils/format';
 
 interface WatchlistPanelProps {
   symbols: MarketSymbol[];
@@ -24,6 +25,10 @@ interface WatchlistPanelProps {
   activeSymbol: MarketSymbol;
   savedLevels: SavedLevel[];
   priceAlerts: PriceAlert[];
+  width: number;
+  showVolume: boolean;
+  onChangeWidth: (width: number) => void;
+  onToggleShowVolume: () => void;
   onSelectSymbol: (symbol: MarketSymbol) => void;
   onToggleFavorite: (tvSymbol: string) => void;
   onRemoveFromWatchlist: (tvSymbol: string) => void;
@@ -44,10 +49,11 @@ const WatchlistRow: React.FC<{
   symbol: MarketSymbol;
   isActive: boolean;
   isFavorite: boolean;
+  showVolume: boolean;
   onSelect: (symbol: MarketSymbol) => void;
   onToggleFav: (tvSymbol: string) => void;
   onRemove: (tvSymbol: string) => void;
-}> = React.memo(({ symbol, isActive, isFavorite, onSelect, onToggleFav, onRemove }) => {
+}> = React.memo(({ symbol, isActive, isFavorite, showVolume, onSelect, onToggleFav, onRemove }) => {
   const quote = useSyncExternalStore(
     (cb) => marketStore.subscribeQuote(symbol.tvSymbol, cb),
     () => marketStore.getQuote(symbol.tvSymbol),
@@ -66,6 +72,7 @@ const WatchlistRow: React.FC<{
           onToggleFav(symbol.tvSymbol);
         }}
         title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+        aria-label={isFavorite ? `Unfavorite ${symbol.display}` : `Favorite ${symbol.display}`}
       >
         <Star
           size={11}
@@ -74,14 +81,13 @@ const WatchlistRow: React.FC<{
         />
       </button>
 
-      <button
-        type="button"
-        className="wl-main"
-        onClick={() => onSelect(symbol)}
-      >
+      <button type="button" className="wl-main" onClick={() => onSelect(symbol)}>
         <div className="wl-sym-col">
           <span className="wl-display">{symbol.display}</span>
-          <span className="wl-ex">{symbol.exchange}</span>
+          <span className="wl-ex">
+            {symbol.exchange}
+            {showVolume && quote ? ` · $${formatCompactVolume(quote.volumeQuote24h)}` : ''}
+          </span>
         </div>
 
         <div className="wl-price-col">
@@ -151,8 +157,8 @@ const LevelsTab: React.FC<{
       <div className="panel-note">
         <strong>Local S/R &amp; Notes ({activeSymbol.display})</strong>
         <span>
-          Stored in <code>localStorage</code>. Note: drawings made inside the free TradingView
-          iframe are not accessible to JS and cannot be persisted here.
+          Stored in <code>localStorage</code>. Drawings created inside the free TradingView iframe
+          cannot be read by JS.
         </span>
       </div>
 
@@ -165,12 +171,14 @@ const LevelsTab: React.FC<{
             placeholder={quote ? formatPrice(quote.price, activeSymbol.decimals).replace(/,/g, '') : 'Price level'}
             value={priceInput}
             onChange={(e) => setPriceInput(e.target.value)}
+            aria-label="Level price"
             required
           />
           <select
             className="select-sm"
             value={kind}
             onChange={(e) => setKind(e.target.value as LevelKind)}
+            aria-label="Level type"
           >
             <option value="support">Support</option>
             <option value="resistance">Resistance</option>
@@ -185,6 +193,7 @@ const LevelsTab: React.FC<{
             placeholder="Annotation (optional)"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
+            aria-label="Level annotation"
             maxLength={60}
           />
           <button type="submit" className="btn btn-sm btn-primary">
@@ -199,7 +208,7 @@ const LevelsTab: React.FC<{
           <div className="empty-state">No saved levels for {activeSymbol.display} yet.</div>
         ) : (
           symbolLevels.map((lvl) => {
-            const distPct = quote ? ((lvl.price - quote.price) / quote.price) * 100 : null;
+            const distPct = quote && quote.price > 0 ? ((lvl.price - quote.price) / quote.price) * 100 : null;
             return (
               <div key={lvl.id} className="level-item">
                 <div className="level-item-top">
@@ -215,6 +224,7 @@ const LevelsTab: React.FC<{
                     className="wl-remove always-visible"
                     onClick={() => onRemoveLevel(lvl.id)}
                     title="Delete level"
+                    aria-label="Delete level"
                   >
                     <Trash2 size={11} />
                   </button>
@@ -239,9 +249,9 @@ const InfoTab: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol }) => 
     <div className="info-tab">
       <div className="info-card">
         <div className="info-card-title">Active Instrument</div>
-        <div className="kv-row"><span>Symbol</span><strong>{activeSymbol.tvSymbol}</strong></div>
+        <div className="kv-row"><span>Symbol</span><strong className="mono">{activeSymbol.tvSymbol}</strong></div>
         <div className="kv-row"><span>Class</span><span>{ASSET_CLASS_LABELS[activeSymbol.assetClass]}</span></div>
-        <div className="kv-row"><span>Exchange</span><span>{activeSymbol.exchange}</span></div>
+        <div className="kv-row"><span>Exchange</span><span className="mono">{activeSymbol.exchange}</span></div>
         <div className="kv-row">
           <span>External Feed</span>
           <span>{activeSymbol.binanceSymbol ? 'Binance REST + WS' : 'TV iframe only'}</span>
@@ -250,16 +260,16 @@ const InfoTab: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol }) => 
 
       <div className="info-card">
         <div className="info-card-title">Iframe Stability Telemetry</div>
-        <div className="kv-row"><span>Widget Mounts</span><strong className="text-up">{telemetry.widgetMountCount}</strong></div>
-        <div className="kv-row"><span>5s Polls (total)</span><span>{telemetry.pollTickCount}</span></div>
-        <div className="kv-row"><span>Polls Since Mount</span><strong>{telemetry.pollTicksSinceMount}</strong></div>
-        <div className="kv-row"><span>WS Ticks Since Mount</span><span>{telemetry.wsMessagesSinceMount}</span></div>
-        <div className="kv-row"><span>Last Mount</span><span>{formatClockTime(telemetry.lastMountAt)}</span></div>
+        <div className="kv-row"><span>Widget Mounts</span><strong className="mono text-up">{telemetry.widgetMountCount}</strong></div>
+        <div className="kv-row"><span>5s Polls (total)</span><span className="mono">{telemetry.pollTickCount}</span></div>
+        <div className="kv-row"><span>Polls Since Mount</span><strong className="mono">{telemetry.pollTicksSinceMount}</strong></div>
+        <div className="kv-row"><span>WS Ticks Since Mount</span><span className="mono">{telemetry.wsMessagesSinceMount}</span></div>
+        <div className="kv-row"><span>Last Mount</span><span className="mono">{formatClockTime(telemetry.lastMountAt)}</span></div>
         <div className="kv-row"><span>Last Reason</span><span>{telemetry.lastMountReason}</span></div>
       </div>
 
       <div className="info-card">
-        <div className="info-card-title">Available Drawing Tools (Inside TV)</div>
+        <div className="info-card-title">Drawing Tools (Inside TV)</div>
         {DRAWING_TOOLS_GUIDE.map((g) => (
           <div key={g.group} className="guide-group">
             <div className="guide-title">{g.group}</div>
@@ -272,34 +282,19 @@ const InfoTab: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol }) => 
         <div className="info-card-title">About ApexTerm</div>
         <div className="kv-row">
           <span>Made by</span>
-          <a
-            href="https://github.com/ezmanan"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="credit-link"
-          >
+          <a href="https://github.com/ezmanan" target="_blank" rel="noopener noreferrer" className="credit-link">
             ezmanan (GitHub)
           </a>
         </div>
         <div className="kv-row">
           <span>Repository</span>
-          <a
-            href="https://github.com/ezmanan/apexterm"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="credit-link"
-          >
+          <a href="https://github.com/ezmanan/apexterm" target="_blank" rel="noopener noreferrer" className="credit-link">
             ezmanan/apexterm
           </a>
         </div>
         <div className="kv-row">
           <span>Live Site</span>
-          <a
-            href="https://charts.mymn.me"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="credit-link"
-          >
+          <a href="https://charts.mymn.me" target="_blank" rel="noopener noreferrer" className="credit-link">
             charts.mymn.me
           </a>
         </div>
@@ -317,15 +312,13 @@ const InfoTab: React.FC<{ activeSymbol: MarketSymbol }> = ({ activeSymbol }) => 
           </li>
           <li>
             User drawings inside the iframe cannot be read or saved to <code>localStorage</code>.
-            Persistent layout/drawing storage requires the licensed TradingView Charting Library.
           </li>
           <li>
             Switching symbols via the widget&apos;s internal search does not notify the outer header.
             Use <strong>Ctrl+K</strong> or the Watchlist to keep both synchronized.
           </li>
           <li>
-            Live REST/WS quote feeds &amp; computed indicators cover Binance crypto pairs only.
-            Stocks, forex, and commodities display real quotes directly inside the TradingView widget.
+            External REST/WS quote feeds &amp; computed indicators cover Binance crypto pairs only.
           </li>
         </ul>
       </div>
@@ -356,7 +349,6 @@ const AlertsTab: React.FC<{
     (cb) => marketStore.subscribeQuote(activeSymbol.tvSymbol, cb),
     () => marketStore.getQuote(activeSymbol.tvSymbol),
   );
-  // Throttled 1.2s aggregate tick keeps distance % fresh for non-active alerted pairs
   useSyncExternalStore(marketStore.subscribeAllQuotes, marketStore.getQuotesRevision);
   const [targetInput, setTargetInput] = useState('');
   const [condition, setCondition] = useState<AlertCondition>('above');
@@ -393,7 +385,7 @@ const AlertsTab: React.FC<{
       <div className="panel-note">
         <strong>Local Price Alerts</strong>
         <span>
-          Monitors live Binance quotes locally in your browser tab (saved in <code>localStorage</code>).
+          Evaluates live Binance quotes locally in your browser (saved in <code>localStorage</code>).
           {notifState === 'default' && (
             <button type="button" className="inline-link-btn" onClick={() => void requestDesktopNotifs()}>
               Enable desktop notifications
@@ -422,6 +414,7 @@ const AlertsTab: React.FC<{
               placeholder={quote ? formatPrice(quote.price, activeSymbol.decimals).replace(/,/g, '') : 'Target price'}
               value={targetInput}
               onChange={(e) => setTargetInput(e.target.value)}
+              aria-label="Target alert price"
               required
             />
           </div>
@@ -432,6 +425,7 @@ const AlertsTab: React.FC<{
               placeholder={`${activeSymbol.display} note (optional)`}
               value={note}
               onChange={(e) => setNote(e.target.value)}
+              aria-label="Alert note"
               maxLength={60}
             />
             <button type="submit" className="btn btn-sm btn-primary">
@@ -522,6 +516,10 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
   activeSymbol,
   savedLevels,
   priceAlerts,
+  width,
+  showVolume,
+  onChangeWidth,
+  onToggleShowVolume,
   onSelectSymbol,
   onToggleFavorite,
   onRemoveFromWatchlist,
@@ -539,10 +537,99 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
   const [showFavOnly, setShowFavOnly] = useState(false);
   const [sortKey, setSortKey] = useState<'default' | 'symbol' | 'change' | 'price'>('default');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [dragging, setDragging] = useState(false);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const draggingRef = useRef(false);
+  const currentWidthRef = useRef(width);
+  const rafRef = useRef<number | null>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
+
   const quotesVersion = useSyncExternalStore(
     marketStore.subscribeAllQuotes,
     () => marketStore.getAllQuotes().size,
   );
+
+  useEffect(() => {
+    currentWidthRef.current = width;
+    if (!draggingRef.current && panelRef.current) {
+      panelRef.current.style.setProperty('--side-w-live', `${width}px`);
+    }
+  }, [width]);
+
+  useEffect(() => () => cleanupRef.current?.(), []);
+
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (window.matchMedia('(max-width: 820px)').matches) return;
+    e.preventDefault();
+    cleanupRef.current?.();
+
+    const handle = e.currentTarget;
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startW = panel.getBoundingClientRect().width || currentWidthRef.current;
+    const maxW = Math.max(260, Math.min(440, Math.floor(window.innerWidth * 0.42)));
+    let pendingW = Math.max(256, Math.min(maxW, Math.round(startW)));
+
+    draggingRef.current = true;
+    setDragging(true);
+    document.documentElement.setAttribute('data-resizing', 'x');
+
+    try {
+      handle.setPointerCapture(pointerId);
+    } catch {
+      // Safe fallback
+    }
+
+    const applyWidth = () => {
+      rafRef.current = null;
+      panelRef.current?.style.setProperty('--side-w-live', `${pendingW}px`);
+      currentWidthRef.current = pendingW;
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (!draggingRef.current || ev.pointerId !== pointerId) return;
+      const next = Math.max(256, Math.min(maxW, Math.round(startW + (startX - ev.clientX))));
+      if (next === pendingW) return;
+      pendingW = next;
+      if (rafRef.current === null) {
+        rafRef.current = window.requestAnimationFrame(applyWidth);
+      }
+    };
+
+    const finish = () => {
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      setDragging(false);
+      document.documentElement.removeAttribute('data-resizing');
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      panelRef.current?.style.setProperty('--side-w-live', `${pendingW}px`);
+      currentWidthRef.current = pendingW;
+      try {
+        if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+      } catch {
+        // Ignore
+      }
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      window.removeEventListener('blur', finish);
+      cleanupRef.current = null;
+      if (pendingW !== width) onChangeWidth(pendingW);
+    };
+
+    cleanupRef.current = finish;
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    window.addEventListener('blur', finish);
+  };
 
   const cycleSort = (key: 'symbol' | 'change' | 'price') => {
     if (sortKey !== key) {
@@ -582,11 +669,10 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
       const av = val(a);
       const bv = val(b);
       if (av === null && bv === null) return 0;
-      if (av === null) return 1; // symbols without live quotes always sink
+      if (av === null) return 1;
       if (bv === null) return -1;
       return (av - bv) * dir;
     });
-    // quotesVersion re-sorts when quotes first arrive; live ticks don't reorder rows
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbols, watchlist, favorites, filterText, showFavOnly, sortKey, sortDir, quotesVersion]);
 
@@ -594,7 +680,21 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
   const activeAlertCount = priceAlerts.filter((a) => a.active).length;
 
   return (
-    <aside className="side-panel" aria-label="Watchlist and symbol info">
+    <aside
+      ref={panelRef}
+      className={`side-panel ${dragging ? 'is-resizing' : ''}`}
+      style={{ '--side-w-live': `${width}px` } as React.CSSProperties}
+      aria-label="Watchlist and symbol monitor"
+    >
+      <div
+        className={`side-resizer ${dragging ? 'dragging' : ''}`}
+        onPointerDown={startResize}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize watchlist panel"
+        title="Drag to resize watchlist"
+      />
+
       <div className="panel-tabs">
         <button
           type="button"
@@ -640,20 +740,31 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
         <div className="watchlist-tab">
           <div className="wl-controls">
             <div className="wl-search-wrap">
-              <Search size={12} className="text-muted" />
+              <Search size={11} className="text-muted" />
               <input
                 type="text"
                 className="wl-search-input"
                 placeholder="Filter watchlist…"
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
+                aria-label="Filter watchlist"
               />
             </div>
+            <button
+              type="button"
+              className={`icon-btn icon-btn-sm ${showVolume ? 'active-subtle' : ''}`}
+              onClick={onToggleShowVolume}
+              title={showVolume ? 'Hide 24h volume' : 'Show 24h volume'}
+              aria-label="Toggle 24h volume in watchlist"
+            >
+              <BarChart3 size={12} />
+            </button>
             <button
               type="button"
               className={`icon-btn icon-btn-sm ${showFavOnly ? 'active-warn' : ''}`}
               onClick={() => setShowFavOnly((v) => !v)}
               title="Show favorites only"
+              aria-label="Show favorites only"
             >
               <Star size={12} fill={showFavOnly ? 'currentColor' : 'none'} />
             </button>
@@ -662,6 +773,7 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
               className="icon-btn icon-btn-sm"
               onClick={onOpenSearch}
               title="Add symbol to watchlist"
+              aria-label="Add symbol to watchlist"
             >
               <Plus size={13} />
             </button>
@@ -699,6 +811,7 @@ export const WatchlistPanel: React.FC<WatchlistPanelProps> = ({
                   symbol={s}
                   isActive={s.tvSymbol === activeSymbol.tvSymbol}
                   isFavorite={favorites.includes(s.tvSymbol)}
+                  showVolume={showVolume}
                   onSelect={onSelectSymbol}
                   onToggleFav={onToggleFavorite}
                   onRemove={onRemoveFromWatchlist}

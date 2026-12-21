@@ -161,6 +161,8 @@ describe('storage sanitization', () => {
       timezone: 'Mars/Olympus',
       studies: ['VOL', 'UNKNOWN', 'VOL'],
       pollIntervalMs: 123,
+      sidePanelWidth: 999,
+      watchlistShowVol: 'yes',
       bottomPanelHeight: 9999,
       alertSoundEnabled: 'yes',
       __proto__: { polluted: true },
@@ -187,6 +189,8 @@ describe('storage sanitization', () => {
     assert.equal(clean.timezone, 'Etc/UTC');
     assert.deepEqual(clean.studies, ['VOL']);
     assert.equal(clean.pollIntervalMs, 5000);
+    assert.equal(clean.sidePanelWidth, 440);
+    assert.equal(clean.watchlistShowVol, false);
     assert.equal(clean.bottomPanelHeight, 520);
     assert.equal(clean.alertSoundEnabled, true);
     assert.equal('extraUntrustedKey' in clean, false);

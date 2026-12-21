@@ -28,6 +28,20 @@ const FILTER_TABS: { value: 'all' | 'fav' | AssetClass; label: string }[] = [
   { value: 'commodities', label: 'Macro' },
 ];
 
+function highlightText(text: string, query: string): React.ReactNode {
+  const q = query.trim();
+  if (!q) return text;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx < 0) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="cmd-match">{text.slice(idx, idx + q.length)}</mark>
+      {text.slice(idx + q.length)}
+    </>
+  );
+}
+
 const SearchRowQuote: React.FC<{ symbol: MarketSymbol }> = React.memo(({ symbol }) => {
   const quote = useSyncExternalStore(
     (cb) => marketStore.subscribeQuote(symbol.tvSymbol, cb),
@@ -142,17 +156,17 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
   };
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Symbol search" onClick={onClose}>
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Symbol search command palette" onClick={onClose}>
       <div className="modal-card modal-search" onClick={(e) => e.stopPropagation()}>
         <div className="search-input-row">
-          <Search size={16} className="text-muted" />
+          <Search size={15} className="text-muted" />
           <input
             ref={inputRef}
             type="text"
             className="search-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 148 markets or type custom (e.g. BINANCE:WIFUSDT, EURUSD, XAUUSD, INTC)…"
+            placeholder="Jump to market or custom ticker (e.g. BTCUSDT, EURUSD, XAUUSD, NASDAQ:INTC)…"
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown' && selectableCount > 0) {
                 e.preventDefault();
@@ -179,9 +193,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
               <X size={13} />
             </button>
           )}
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={15} />
-          </button>
+          <kbd className="kbd cmd-esc">ESC</kbd>
         </div>
 
         <div className="filter-row">
@@ -246,7 +258,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                 onClick={() => onAddToWatchlist(customCandidate)}
                 title="Add to watchlist"
               >
-                <Plus size={13} />
+                <Plus size={12} />
                 <span>Watch</span>
               </button>
             </div>
@@ -277,7 +289,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                   onClick={() => onToggleFavorite(s.tvSymbol)}
                   aria-label="Toggle favorite"
                 >
-                  <Star size={13} fill={isFav ? 'currentColor' : 'none'} className={isFav ? 'text-warn' : 'text-muted'} />
+                  <Star size={12} fill={isFav ? 'currentColor' : 'none'} className={isFav ? 'text-warn' : 'text-muted'} />
                 </button>
 
                 <button
@@ -288,8 +300,8 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                     onClose();
                   }}
                 >
-                  <span className="sr-display">{s.display}</span>
-                  <span className="sr-name">{s.name}</span>
+                  <span className="sr-display">{highlightText(s.display, query)}</span>
+                  <span className="sr-name">{highlightText(s.name, query)}</span>
                   <span className="sr-meta">
                     <span className="badge badge-muted hide-sm">{ASSET_CLASS_LABELS[s.assetClass]}</span>
                     <span className="sr-exchange hide-sm">{s.exchange}</span>
@@ -303,6 +315,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                     className="btn btn-xs btn-ghost"
                     onClick={() => onAddToWatchlist(s)}
                     title="Add to watchlist"
+                    aria-label={`Add ${s.display} to watchlist`}
                   >
                     <Plus size={12} />
                   </button>
@@ -310,6 +323,15 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
               </div>
             );
           })}
+        </div>
+
+        <div className="cmd-footer">
+          <div className="cmd-hints">
+            <span><kbd className="kbd">↑</kbd><kbd className="kbd">↓</kbd> Navigate</span>
+            <span><kbd className="kbd">↵</kbd> Open chart</span>
+            <span><kbd className="kbd">Esc</kbd> Close</span>
+          </div>
+          <span className="mono text-muted">{filtered.length} instruments</span>
         </div>
       </div>
     </div>

@@ -4,6 +4,19 @@ All notable changes to **ApexTerm** ([https://charts.mymn.me](https://charts.mym
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-21
+
+### Changed — Institutional Trading Terminal UI Transformation
+- **Design System & Typography:** Rebuilt token system (`tokens.css` / `global.css`) around `#080B10` / `#0D1118` / `#101620` / `#151D28` institutional surfaces, subtle blue-grey hairlines (`#1A2332`), electric blue (`#2962FF`) accent, refined market green/red (`#16C784` / `#EA3943`), and **JetBrains Mono** tabular numerals paired with **Inter**.
+- **Header & Market Strip:** Compact `38px` workstation header with fullscreen control, crisp segmented `Terminal` / `Markets` switcher, and `Ctrl+K` palette trigger; upgraded market strip with live **Best Bid**, **Best Ask**, and **Spread (bps)** plus subtle skeleton loading and tick flash.
+- **Chart Workspace & Indicator Management:** Added searchable **Chart Studies** popover with active study chips and one-click clear/presets, direct **TV Tools** (native toolbar: Compare, fx Indicators, Undo/Redo, Snapshot) toggle, and chart settings trigger. Matched TradingView `toolbar_bg` (`#0D1118` / `#F4F6FA`).
+- **Upgraded Fallback Canvas Chart:** Added click-and-drag historical panning, **SMA / EMA / BB** independent toggles, `Live` jump-back button, and crisp `#080B10` axis hairlines.
+- **Resizable Watchlist Monitor:** Added Pointer Capture horizontal drag resize (`256px`–`440px`, persisted in `localStorage`, iframe pointer-events disabled during drag) and optional **24h Volume** readout toggle.
+- **Bottom Analytics Workspace:** Added **Overview** synthesis tab (`24h Session Range`, `Top of Book & Flow` with Bid/Ask imbalance split bar, and `Technicals` summary) as default tab, hairline-column `Indicators` layout (`6` / `3×2` / `2×3` / `1`), and Order Book Bid/Ask imbalance bar.
+- **Markets Scanner (`#/markets`):** Upgraded with flat hairline 5-cell Pulse Strip (including breadth progress bar & total catalog 24h volume), **crypto sector tags & sub-filters** (`L1`, `L2`, `DeFi`, `AI`, `Gaming`, `Meme`, `Gold`), change pills, and search clear button.
+- **Command Palette & Settings:** Added match highlighting (`<mark>`, XSS-safe) and keyboard hint footer in `Ctrl+K`, grouped Settings sections (`Chart Engine`, `Feeds & Safety`, `Data & Backup`), and accessible pill toggle switches (`.apex-switch`).
+- **Institutional Status Bar (`StatusBar.tsx`):** Isolated bottom telemetry bar displaying live feed status, REST latency, `IFRAME 1x` mount proof, active alert count, live **UTC clock**, and attribution links.
+
 ## [1.3.0] - 2026-12-21
 
 ### Added

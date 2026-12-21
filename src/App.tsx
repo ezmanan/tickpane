@@ -7,6 +7,7 @@ import { Header, type WorkspaceView } from './components/Header';
 import { MarketsOverview } from './components/MarketsOverview';
 import { SettingsModal } from './components/SettingsModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { StatusBar } from './components/StatusBar';
 import { SymbolSearchModal } from './components/SymbolSearchModal';
 import { WatchlistPanel } from './components/WatchlistPanel';
 import { TIMEFRAMES } from './config/chartConfig';
@@ -268,6 +269,14 @@ export const App: React.FC = () => {
     });
   }, [prefs.hideSideToolbar, runProtected]);
 
+  const handleToggleTopToolbar = useCallback(() => {
+    const next = !prefs.hideTopToolbar;
+    runProtected({ type: 'settings', label: next ? 'hide TradingView top toolbar' : 'show TradingView top toolbar' }, () => {
+      setReloadReason('TV top toolbar toggled');
+      preferencesStore.patch({ hideTopToolbar: next });
+    });
+  }, [prefs.hideTopToolbar, runProtected]);
+
   const handleRequestManualReload = useCallback(() => {
     runProtected({ type: 'manual' }, () => {
       setReloadReason('Manual refresh requested');
@@ -332,6 +341,11 @@ export const App: React.FC = () => {
   const handleClearTriggeredAlerts = useCallback(() => {
     preferencesStore.clearTriggeredAlerts();
   }, []);
+
+  const activeAlertCount = useMemo(
+    () => prefs.priceAlerts.filter((a) => a.active).length,
+    [prefs.priceAlerts],
+  );
 
   const handleToggleFavorite = useCallback((tvSymbol: string) => {
     preferencesStore.toggleFavorite(tvSymbol);
@@ -458,12 +472,14 @@ export const App: React.FC = () => {
         protectDrawings={prefs.protectDrawings}
         sidePanelOpen={prefs.sidePanelOpen}
         bottomPanelOpen={prefs.bottomPanelOpen}
+        isFullscreen={isFullscreen}
         onChangeView={handleChangeView}
         onOpenSearch={() => setSearchOpen(true)}
         onToggleTheme={handleToggleTheme}
         onToggleProtect={() => preferencesStore.patch({ protectDrawings: !prefs.protectDrawings })}
         onToggleSidePanel={() => preferencesStore.patch({ sidePanelOpen: !prefs.sidePanelOpen })}
         onToggleBottomPanel={() => preferencesStore.patch({ bottomPanelOpen: !prefs.bottomPanelOpen })}
+        onToggleFullscreen={handleToggleFullscreen}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
       />
@@ -509,9 +525,11 @@ export const App: React.FC = () => {
                   onRequestToggleStudy={handleRequestToggleStudy}
                   onRequestSetStudies={handleRequestSetStudies}
                   onToggleSideToolbar={handleToggleSideToolbar}
+                  onToggleTopToolbar={handleToggleTopToolbar}
                   onRequestManualReload={handleRequestManualReload}
                   onToggleFullscreen={handleToggleFullscreen}
                   onOpenSymbolSearch={() => setSearchOpen(true)}
+                  onOpenSettings={() => setSettingsOpen(true)}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -550,6 +568,10 @@ export const App: React.FC = () => {
                 activeSymbol={activeSymbol}
                 savedLevels={prefs.savedLevels}
                 priceAlerts={prefs.priceAlerts}
+                width={prefs.sidePanelWidth}
+                showVolume={prefs.watchlistShowVol}
+                onChangeWidth={(w) => preferencesStore.patch({ sidePanelWidth: w })}
+                onToggleShowVolume={() => preferencesStore.patch({ watchlistShowVol: !prefs.watchlistShowVol })}
                 onSelectSymbol={handleSelectSymbol}
                 onToggleFavorite={handleToggleFavorite}
                 onRemoveFromWatchlist={handleRemoveFromWatchlist}
@@ -598,23 +620,10 @@ export const App: React.FC = () => {
 
       <AlertToasts onOpenSymbol={handleSelectRawSymbol} />
 
-      <footer className="terminal-footer">
-        <span className="footer-left">
-          <a href="https://charts.mymn.me" target="_blank" rel="noopener noreferrer" className="credit-link">
-            charts.mymn.me
-          </a>
-        </span>
-        <span className="footer-right">
-          Made by{' '}
-          <a href="https://github.com/ezmanan" target="_blank" rel="noopener noreferrer" className="credit-link">
-            ezmanan
-          </a>
-          <span className="footer-sep">·</span>
-          <a href="https://github.com/ezmanan/apexterm" target="_blank" rel="noopener noreferrer" className="credit-link">
-            GitHub
-          </a>
-        </span>
-      </footer>
+      <StatusBar
+        activeAlertCount={activeAlertCount}
+        activeSymbolDisplay={activeSymbol.display}
+      />
     </div>
   );
 };

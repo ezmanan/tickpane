@@ -121,7 +121,7 @@ const TradingViewChartInner: React.FC<TradingViewChartProps> = ({
           theme,
           style: chartStyle,
           locale: 'en',
-          toolbar_bg: isDark ? '#0e1014' : '#f5f7fa',
+          toolbar_bg: isDark ? '#0D1118' : '#F4F6FA',
           enable_publishing: false,
           allow_symbol_change: true,
           hide_top_toolbar: hideTopToolbar,
